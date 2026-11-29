@@ -35,7 +35,7 @@ public class LocationResponseFactory {
 
   public static LocationResponse fromEntity(Location location) {
     return LocationResponse.builder().identifier(location.getIdentifier())
-        .type(location.getType()).geometry(location.getGeometry()).properties(
+        .type(location.getType()).geometry(JtsGeometryUtil.toGeoJson(location.getGeometry())).properties(
             LocationPropertyResponse.builder().name(location.getName()).status(location.getStatus())
                 .externalId(location.getExternalId())
                 .geographicLevel(location.getGeographicLevel().getName()).build()).build();
@@ -96,7 +96,7 @@ public class LocationResponseFactory {
     return LocationResponse.builder()
             .identifier(location.getIdentifier())
             .type(location.getType())
-            .geometry(location.getGeometry())
+            .geometry(JtsGeometryUtil.toGeoJson(location.getGeometry()))
             .ancestry(ancestry)
             .properties(
                     LocationPropertyResponse.builder()
@@ -114,7 +114,7 @@ public class LocationResponseFactory {
     return LocationResponse.builder()
         .identifier(location.getIdentifier())
         .type(location.getType())
-        .geometry(location.getGeometry())
+        .geometry(JtsGeometryUtil.toGeoJson(location.getGeometry()))
         .properties(
             LocationPropertyResponse.builder()
                 .name(location.getName())
@@ -130,7 +130,7 @@ public class LocationResponseFactory {
     return LocationResponse.builder()
             .identifier(location.getIdentifier())
             .type(location.getType())
-            .geometry(location.getGeometry())
+            .geometry(JtsGeometryUtil.toGeoJson(location.getGeometry()))
             .properties(
                     LocationPropertyResponse.builder()
                             .name(location.getName())
@@ -172,7 +172,7 @@ public class LocationResponseFactory {
     return LocationResponse.builder()
         .identifier(planLocationDetails.getLocation().getIdentifier())
         .type(planLocationDetails.getLocation().getType())
-        .geometry(planLocationDetails.getLocation().getGeometry())
+        .geometry(JtsGeometryUtil.toGeoJson(planLocationDetails.getLocation().getGeometry()))
         .properties(
             LocationPropertyResponse.builder()
                 .name(planLocationDetails.getLocation().getName())
@@ -302,7 +302,7 @@ public class LocationResponseFactory {
 
 
     return LocationResponse.builder().identifier(locationWithAncestryProjection.getLocation().getIdentifier())
-        .type(locationWithAncestryProjection.getLocation().getType()).geometry(locationWithAncestryProjection.getLocation().getGeometry()).properties(
+        .type(locationWithAncestryProjection.getLocation().getType()).geometry(JtsGeometryUtil.toGeoJson(locationWithAncestryProjection.getLocation().getGeometry())).properties(
             LocationPropertyResponse.builder().name(locationWithAncestryProjection.getLocation().getName())
                 .status(locationWithAncestryProjection.getLocation().getStatus())
                 .externalId(locationWithAncestryProjection.getLocation().getExternalId())

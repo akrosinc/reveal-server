@@ -1,6 +1,6 @@
 package com.revealprecision.revealserver.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.revealprecision.revealserver.util.JtsGeometryUtil;
 import com.revealprecision.revealserver.enums.EntityStatus;
 import com.revealprecision.revealserver.model.ZonalStatistics;
 import com.revealprecision.revealserver.persistence.domain.Location;
@@ -36,7 +36,6 @@ public class RasterLocationZonalStatsService {
 
   private final RasterIngestionProperties properties;
   private final LocationStatsRepository locationStatsRepository;
-  private final ObjectMapper objectMapper;
 
   public void calculateLocationZonalStats(String rasterId, List<Location> locations, boolean reprocess, String tag, LocalDate captureDate) {
     if (locations == null || locations.isEmpty()) {
@@ -163,7 +162,7 @@ public class RasterLocationZonalStatsService {
 
     Geometry polygon = null;
     try {
-      String geoJson = objectMapper.writeValueAsString(location.getGeometry());
+      String geoJson = JtsGeometryUtil.toGeoJsonString(location.getGeometry());
       polygon = ZonalStatsUtil.createGeometry(geoJson);
       if (polygon == null) {
         log.warn("Could not create geometry for location {} ({}). Skipping.",

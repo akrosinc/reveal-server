@@ -1,9 +1,8 @@
 package com.revealprecision.revealserver.service;
 
+import com.revealprecision.revealserver.util.JtsGeometryUtil;
 import static com.revealprecision.revealserver.constants.LocationConstants.STRUCTURE;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.revealprecision.revealserver.api.v1.dto.factory.LocationHierarchyResponseFactory;
 import com.revealprecision.revealserver.api.v1.dto.response.GeoTreeResponse;
 import com.revealprecision.revealserver.enums.EntityStatus;
@@ -158,16 +157,8 @@ public class LocationRelationshipService {
 
   private void createParentChildRelationship(Location parentLocation, Location childLocation,
       LocationHierarchy locationHierarchy) throws IOException {
-    ObjectMapper mapper = new ObjectMapper();
-    String parentGeometry = null;
-    String childGeometry = null;
-    try {
-      parentGeometry = mapper.writeValueAsString(parentLocation.getGeometry());
-      childGeometry = mapper.writeValueAsString(childLocation.getGeometry());
-    } catch (JsonProcessingException e) {
-      e.printStackTrace();
-      log.error("Json Exception converting json to string", e);
-    }
+    String parentGeometry = JtsGeometryUtil.toGeoJsonString(parentLocation.getGeometry());
+    String childGeometry = JtsGeometryUtil.toGeoJsonString(childLocation.getGeometry());
     if (locationRelationshipRepository.hasParentChildRelationship(parentGeometry, childGeometry)) {
       List<UUID> ancestry = getAncestryFromParentLocation(parentLocation, locationHierarchy);
       LocationRelationship locationRelationshipToSave = LocationRelationship.builder()

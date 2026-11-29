@@ -31,7 +31,7 @@ public interface ImportAggregateByDateRepository extends JpaRepository<ImportAgg
             "    CAST(l.identifier AS VARCHAR) AS id, " +
             "    l.name AS name, " +
             "    l.type AS type, " +
-            "    CAST(l.geometry AS text) AS geometry, " +
+            "    ST_AsGeoJSON(l.geometry, 15) AS geometry, " +
             "    gl.name AS geographicLevel, " +
             "    ian.fieldcode AS tag, " +
             "    ian.sum AS sum, " +

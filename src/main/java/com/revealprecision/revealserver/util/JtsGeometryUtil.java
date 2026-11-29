@@ -1,5 +1,6 @@
 package com.revealprecision.revealserver.util;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.locationtech.jts.geom.Geometry;
@@ -30,6 +31,15 @@ public final class JtsGeometryUtil {
     return geometry;
   }
 
+  // GeoJSON (API / Elasticsearch shape) -> JTS geometry with SRID 4326 for PostGIS columns
+  public static Geometry fromGeoJson(
+      com.revealprecision.revealserver.persistence.domain.Geometry geoJson) {
+    if (geoJson == null) {
+      return null;
+    }
+    return withWgs84Srid(MAPPER.convertValue(geoJson, Geometry.class));
+  }
+
   public static com.revealprecision.revealserver.persistence.domain.Geometry toGeoJson(
       Geometry geometry) {
     if (geometry == null) {
@@ -38,4 +48,18 @@ public final class JtsGeometryUtil {
     return MAPPER.convertValue(geometry,
         com.revealprecision.revealserver.persistence.domain.Geometry.class);
   }
+
+  // JTS geometry -> GeoJSON string (e.g. for ST_GeomFromGeoJSON / GDAL)
+  public static String toGeoJsonString(Geometry geometry) {
+    if (geometry == null) {
+      return null;
+    }
+    try {
+      return MAPPER.writeValueAsString(toGeoJson(geometry));
+    } catch (JsonProcessingException e) {
+      throw new IllegalArgumentException("Failed to serialize geometry to GeoJSON", e);
+    }
+  }
+
+
 }

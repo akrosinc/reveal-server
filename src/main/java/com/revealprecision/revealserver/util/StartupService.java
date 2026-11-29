@@ -59,9 +59,10 @@ public class StartupService {
         Location location = locationRepository.findById(locationId).orElseThrow(
                 () -> new NotFoundException(Pair.of(Location.Fields.identifier, locationId),
                         Location.class));
-        List<Object> coordinates = location.getGeometry().getCoordinates();
+        var geoJson = JtsGeometryUtil.toGeoJson(location.getGeometry());
+        List<Object> coordinates = geoJson.getCoordinates();
         var coordinatesWithElevation = addElevation(coordinates);
-        Mono<PopulationResponse> response = populationClient.getPopulationForLocation(location.getGeometry().getType(), coordinatesWithElevation);
+        Mono<PopulationResponse> response = populationClient.getPopulationForLocation(geoJson.getType(), coordinatesWithElevation);
         return response.flatMap(res -> {
             if (res.getResults() != null && !res.getResults().isEmpty()) {
                 var population = res.getResults().get(0).getPopulationData();

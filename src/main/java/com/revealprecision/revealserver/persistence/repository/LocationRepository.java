@@ -99,8 +99,8 @@ public interface LocationRepository extends JpaRepository<Location, UUID> {
     @Query(value = "select "
             + " cast(l.identifier as varchar) as identifier,\n"
             + "l.name as name,\n"
-            + "l.geometry->>'type' as type,\n"
-            + "CAST (l.geometry as varchar) as geometry,\n"
+            + "replace(ST_GeometryType(l.geometry), 'ST_', '') as type,\n"
+            + "ST_AsGeoJSON(l.geometry, 15) as geometry,\n"
             + "l.status as status,\n"
             + " cast(l.external_id as varchar) as externalId,\n"
             + "CAST(l.location_property as varchar) as locationProperty,\n"
@@ -118,8 +118,8 @@ public interface LocationRepository extends JpaRepository<Location, UUID> {
     @Query(value = "select "
             + " cast(l.identifier as varchar) as identifier,\n"
             + "l.name as name,\n"
-            + "l.geometry->>'type' as type,\n"
-            + "CAST (l.geometry as varchar) as geometry,\n"
+            + "replace(ST_GeometryType(l.geometry), 'ST_', '') as type,\n"
+            + "ST_AsGeoJSON(l.geometry, 15) as geometry,\n"
             + "l.status as status,\n"
             + " cast(l.external_id as varchar) as externalId,\n"
             + "CAST(l.location_property as varchar) as locationProperty,\n"
@@ -138,19 +138,19 @@ public interface LocationRepository extends JpaRepository<Location, UUID> {
     List<Location> getAllByNames(@Param("names") List<String> names);
 
     @Query(value =
-            "SELECT  name as name, ST_X(ST_Centroid(ST_GeomFromGeoJSON(geometry))) as longitude,ST_Y(ST_Centroid(ST_GeomFromGeoJSON(geometry))) as  latitude from location"
+            "SELECT  name as name, ST_X(ST_Centroid(geometry)) as longitude,ST_Y(ST_Centroid(geometry)) as  latitude from location"
                     + " WHERE identifier = :locationIdentifier", nativeQuery = true)
     LocationCoordinatesProjection getLocationCentroidCoordinatesByIdentifier(UUID locationIdentifier);
 
     @Query(value =
-            "SELECT  CAST(identifier as varchar) as identifier, name as name, ST_X(ST_Centroid(ST_GeomFromGeoJSON(geometry))) as longitude,ST_Y(ST_Centroid(ST_GeomFromGeoJSON(geometry))) as  latitude from location"
+            "SELECT  CAST(identifier as varchar) as identifier, name as name, ST_X(ST_Centroid(geometry)) as longitude,ST_Y(ST_Centroid(geometry)) as  latitude from location"
                     + " WHERE identifier in :locationIdentifierList", nativeQuery = true)
     List<LocationCoordinatesProjection> getLocationCentroidCoordinatesByIdentifierList(List<UUID> locationIdentifierList);
 
-    @Query(value = "select ST_AsText(ST_Centroid(st_geomfromgeojson(l.geometry))) from location l where l.identifier = :identifier", nativeQuery = true)
+    @Query(value = "select ST_AsText(ST_Centroid(l.geometry)) from location l where l.identifier = :identifier", nativeQuery = true)
     String getCentroid(@Param("identifier") UUID identifier);
 
-    @Query(value = "select ST_AsText(ST_Centroid(st_geomfromgeojson(l.geometry))) from location l where l.identifier in :identifierList", nativeQuery = true)
+    @Query(value = "select ST_AsText(ST_Centroid(l.geometry)) from location l where l.identifier in :identifierList", nativeQuery = true)
     List<String> getCentroidList(@Param("identifierList") List<UUID> identifierList);
 
     List<Location> findLocationsByIdentifierIn(List<UUID> uuids);

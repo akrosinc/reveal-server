@@ -1,5 +1,6 @@
 package com.revealprecision.revealserver.fhir.providers;
 
+import com.revealprecision.revealserver.util.JtsGeometryUtil;
 import ca.uhn.fhir.rest.annotation.IdParam;
 import ca.uhn.fhir.rest.annotation.Read;
 import ca.uhn.fhir.rest.server.IResourceProvider;
@@ -71,7 +72,7 @@ public class LocationResourceProvider implements IResourceProvider {
 
     Attachment attachment = new Attachment();
     attachment.setContentType("application/geo+json");
-    attachment.setData(revealLocation.getGeometry().toString().getBytes());
+    attachment.setData(JtsGeometryUtil.toGeoJson(revealLocation.getGeometry()).toString().getBytes());
 
     location.addExtension().setUrl("http://build.fhir.org/extension-location-boundary-geojson.html")
         .setValue(attachment);

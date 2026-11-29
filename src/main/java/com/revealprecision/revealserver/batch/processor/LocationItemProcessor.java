@@ -1,5 +1,10 @@
 package com.revealprecision.revealserver.batch.processor;
 
+import java.security.NoSuchAlgorithmException;
+import java.security.MessageDigest;
+import java.nio.charset.StandardCharsets;
+import com.revealprecision.revealserver.util.ElasticModelUtil;
+import com.revealprecision.revealserver.util.JtsGeometryUtil;
 import com.revealprecision.revealserver.api.v1.dto.request.LocationRequest;
 import com.revealprecision.revealserver.enums.EntityStatus;
 import com.revealprecision.revealserver.persistence.domain.GeographicLevel;
@@ -43,18 +48,21 @@ public class LocationItemProcessor implements ItemProcessor<LocationRequest, Loc
   }
 
   @Override
-  public Location process(LocationRequest item) {
+  public Location process(LocationRequest item) throws NoSuchAlgorithmException {
     if (!isLocationValid(item)) {
       return null;
     }
     var location = Location.builder()
         .geographicLevel(geographicLevelsMappedByName.get(item.getProperties().getGeographicLevel()))
         .type(item.getType())
-        .geometry(item.getGeometry())
+        .geometry(JtsGeometryUtil.fromGeoJson(item.getGeometry()))
         .name(item.getProperties().getName())
         .status(item.getProperties().getStatus())
         .externalId(item.getProperties().getExternalId())
         .locationProperty(item.getProperties())
+        // hash the request GeoJSON (same input as LocationValidationItemProcessor / LocationService)
+        .hashValue(ElasticModelUtil.bytesToHex(MessageDigest.getInstance("SHA-256")
+            .digest(item.getGeometry().toString().getBytes(StandardCharsets.UTF_8))))
         .build();
 
     if (item.getIdentifier() == null){

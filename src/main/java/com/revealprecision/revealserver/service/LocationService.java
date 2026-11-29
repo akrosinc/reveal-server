@@ -1,5 +1,6 @@
 package com.revealprecision.revealserver.service;
 
+import com.revealprecision.revealserver.util.JtsGeometryUtil;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.mapping;
 import static java.util.stream.Collectors.toMap;
@@ -100,7 +101,7 @@ public class LocationService {
         .getBytes(StandardCharsets.UTF_8)));
 
     var locationToSave = Location.builder().geographicLevel(geographicLevel)
-        .type(locationRequest.getType()).geometry(locationRequest.getGeometry())
+        .type(locationRequest.getType()).geometry(JtsGeometryUtil.fromGeoJson(locationRequest.getGeometry()))
         .name(locationRequest.getProperties().getName())
         .status(locationRequest.getProperties().getStatus())
         .locationProperty(locationRequest.getProperties())
@@ -527,10 +528,11 @@ public class LocationService {
 
   public Mono<PopulationResponseData> getPopulationDataForLocation(UUID locationId) {
     Location location = findByIdentifier(locationId);
-    List<Object> coordinates = location.getGeometry().getCoordinates();
+    var geoJson = JtsGeometryUtil.toGeoJson(location.getGeometry());
+    List<Object> coordinates = geoJson.getCoordinates();
     var coordinatesWithElevation = addElevation(coordinates);
     Mono<PopulationResponse> response = populationClient.getPopulationForLocation(
-        location.getGeometry().getType(), coordinatesWithElevation);
+        geoJson.getType(), coordinatesWithElevation);
     return response.flatMap(res -> {
       if (res.getResults() != null && !res.getResults().isEmpty()) {
         var population = res.getResults().get(0).getPopulationData();
