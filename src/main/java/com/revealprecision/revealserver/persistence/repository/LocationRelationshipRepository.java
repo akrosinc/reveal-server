@@ -12,6 +12,7 @@ import com.revealprecision.revealserver.persistence.projection.LocationStructure
 import com.revealprecision.revealserver.persistence.projection.LocationWithParentProjection;
 import com.revealprecision.revealserver.persistence.projection.PlanLocationDetails;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -30,6 +31,19 @@ public interface LocationRelationshipRepository extends JpaRepository<LocationRe
     Optional<LocationRelationship> findByLocationHierarchyIdentifierAndLocationIdentifier(
         UUID locationHierarchyIdentifier, UUID locationIdentifier);
 
+    // instance-owned locations directly under the given parents in a hierarchy
+    @Query("SELECT lr FROM LocationRelationship lr "
+        + "JOIN FETCH lr.location l "
+        + "JOIN FETCH lr.parentLocation p "
+        + "WHERE l.instanceIdentifier = :instanceIdentifier "
+        + "AND lr.locationHierarchy.identifier = :locationHierarchyIdentifier "
+        + "AND p.identifier IN :parentIdentifiers "
+        + "ORDER BY l.name")
+    List<LocationRelationship> findInstanceLocationsByParents(
+        @Param("instanceIdentifier") UUID instanceIdentifier,
+        @Param("locationHierarchyIdentifier") UUID locationHierarchyIdentifier,
+        @Param("parentIdentifiers") Collection<UUID> parentIdentifiers);
+
     @Query(value =
         "SELECT cast(lr.identifier as varchar) identifier"
             + ", l.name locationName"
@@ -37,7 +51,8 @@ public interface LocationRelationshipRepository extends JpaRepository<LocationRe
             + ", cast(lr.parent_identifier as varchar) parentIdentifier"
             + ", gl.name geographicLevelName FROM location_relationship lr "
             + "LEFT JOIN location l ON lr.location_identifier = l.identifier "
-            + "LEFT JOIN geographic_level gl ON l.geographic_level_identifier = gl.identifier ", nativeQuery = true)
+            + "LEFT JOIN geographic_level gl ON l.geographic_level_identifier = gl.identifier "
+            + "WHERE l.instance_identifier IS NULL ", nativeQuery = true)
     List<LocationRelationshipProjection> findByLocationHierarchyIdentifier(
         UUID locationHierarchyIdentifier);
 
@@ -49,7 +64,7 @@ public interface LocationRelationshipRepository extends JpaRepository<LocationRe
             + ", gl.name geographicLevelName FROM location_relationship lr "
             + "LEFT JOIN location l ON lr.location_identifier = l.identifier "
             + "LEFT JOIN geographic_level gl ON l.geographic_level_identifier = gl.identifier "
-            + "WHERE gl.name != 'structure' ", nativeQuery = true)
+            + "WHERE gl.name != 'structure' AND l.instance_identifier IS NULL ", nativeQuery = true)
     List<LocationRelationshipProjection> findLocationTreeWithoutStructures(
         UUID locationHierarchyIdentifier);
 
@@ -82,7 +97,7 @@ public interface LocationRelationshipRepository extends JpaRepository<LocationRe
         "SELECT cast(lr.identifier as varchar) identifier, l.name locationName, cast(l.identifier as varchar) locationIdentifier, cast(lr.parent_identifier as varchar) parentIdentifier, gl.name geographicLevelName FROM location_relationship lr "
             + "LEFT JOIN location l ON lr.location_identifier = l.identifier "
             + "LEFT JOIN geographic_level gl ON l.geographic_level_identifier = gl.identifier "
-            + "WHERE gl.name NOT LIKE 'structure'", nativeQuery = true)
+            + "WHERE gl.name NOT LIKE 'structure' AND l.instance_identifier IS NULL", nativeQuery = true)
     List<LocationRelationshipProjection> findByLocationHierarchyWithoutStructures(
         UUID locationHierarchyIdentifier);
 
@@ -90,16 +105,28 @@ public interface LocationRelationshipRepository extends JpaRepository<LocationRe
         "SELECT cast(lr.identifier as varchar) identifier, l.name locationName, cast(l.identifier as varchar) locationIdentifier, cast(lr.parent_identifier as varchar) parentIdentifier, gl.name geographicLevelName FROM location_relationship lr "
             + "LEFT JOIN location l ON lr.location_identifier = l.identifier "
             + "LEFT JOIN geographic_level gl ON l.geographic_level_identifier = gl.identifier "
-            + "WHERE gl.name NOT IN :nodeList", nativeQuery = true)
+            + "WHERE gl.name NOT IN :nodeList AND l.instance_identifier IS NULL", nativeQuery = true)
     List<LocationRelationshipProjection> findByLocationHierarchyWithoutStructuresNotLike(
         @Param("nodeList") List<String> nodeList);
 
     @Query(value =
         "select cast(lr.parent_identifier as varchar) as parentIdentifier, count(lr.parent_identifier) as childrenCount from location_relationship lr "
+            + "inner join location l on l.identifier = lr.location_identifier "
             + "where lr.location_hierarchy_identifier = :locationHierarchyIdentifier "
+            + "and l.instance_identifier IS NULL "
             + "group by lr.parent_identifier", nativeQuery = true)
     List<LocationChildrenCountProjection> getLocationChildrenCount(
         UUID locationHierarchyIdentifier);
+
+    @Query(value =
+        "select cast(lr.parent_identifier as varchar) as parentIdentifier, count(lr.parent_identifier) as childrenCount from location_relationship lr "
+            + "inner join location l on l.identifier = lr.location_identifier "
+            + "where lr.location_hierarchy_identifier = :locationHierarchyIdentifier "
+            + "and (l.instance_identifier IS NULL OR l.instance_identifier = (SELECT p_i.instance_identifier FROM plan p_i WHERE p_i.identifier = :planIdentifier)) "
+            + "group by lr.parent_identifier", nativeQuery = true)
+    List<LocationChildrenCountProjection> getLocationChildrenCountForPlan(
+        @Param("locationHierarchyIdentifier") UUID locationHierarchyIdentifier,
+        @Param("planIdentifier") UUID planIdentifier);
 
     @Query(value =
         "select cast(lr.parent_identifier as varchar) as parentIdentifier, count(lr.parent_identifier) as childrenCount from location_relationship lr "
@@ -123,7 +150,9 @@ public interface LocationRelationshipRepository extends JpaRepository<LocationRe
         + "new com.revealprecision.revealserver.persistence.projection.PlanLocationDetails(lr.location, count(pl), count(pa)) from LocationRelationship lr "
         + "left join PlanLocations pl on lr.location.identifier = pl.location.identifier and pl.plan.identifier = :planIdentifier "
         + "left join PlanAssignment pa on pa.planLocations.identifier = pl.identifier "
-        + "where lr.parentLocation.identifier = :parentLocationIdentifier group by lr.identifier")
+        + "where lr.parentLocation.identifier = :parentLocationIdentifier "
+        + "and (lr.location.instanceIdentifier is null or lr.location.instanceIdentifier = (select p_i.instance.identifier from Plan p_i where p_i.identifier = :planIdentifier)) "
+        + "group by lr.identifier")
     List<PlanLocationDetails> getLocationDetailsByParentIdAndPlanId(
         @Param("parentLocationIdentifier") UUID parentLocationIdentifier,
         @Param("planIdentifier") UUID planIdentifier);

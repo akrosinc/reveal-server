@@ -110,7 +110,9 @@ public interface PlanLocationsRepository extends EntityGraphJpaRepository<PlanLo
   @Query(value = "WITH RECURSIVE ancestors(id, parent_id, lvl) AS ( "
       + "            SELECT lr.location_identifier, lr.parent_identifier,1 AS lvl "
       + "            FROM location_relationship lr "
+      + "              join location lr_l on lr_l.identifier = lr.location_identifier "
       + "            WHERE lr.parent_identifier in :locationIdentifiers and lr.location_hierarchy_identifier = :hierarchyIdentifier "
+      + "              and (lr_l.instance_identifier IS NULL OR lr_l.instance_identifier = (SELECT p_i.instance_identifier FROM plan p_i WHERE p_i.identifier = :planIdentifier)) "
       + "            UNION ALL "
       + "            SELECT parent.location_identifier, parent.parent_identifier, child.lvl + 1 AS lvl "
       + "            FROM location_relationship parent "
@@ -148,7 +150,8 @@ public interface PlanLocationsRepository extends EntityGraphJpaRepository<PlanLo
       + "left join geographic_level tgl on tgl.identifier = ptt.geographic_level_identifier "
       + "WHERE lh.entity_status = 'ACTIVE' AND gl.name = lh.node_order[array_position(lh.node_order,tgl.name)-1] "
       + "and  p.identifier = :planIdentifier "
-      + ") and (l.location_property ->> 'surveyLocationType' = :surveyLocationType)", nativeQuery = true)
+      + ") and (l.location_property ->> 'surveyLocationType' = :surveyLocationType) "
+      + "and (l.instance_identifier IS NULL OR l.instance_identifier = (SELECT p_i.instance_identifier FROM plan p_i WHERE p_i.identifier = :planIdentifier))", nativeQuery = true)
   List<String> getPlanLocationsForHabitatSurvey(UUID planIdentifier, @Param("surveyLocationType")  String surveyLocationType);
 
   @Query(value = "SELECT DISTINCT CAST(lr.location_identifier as varchar) from  location_relationship lr "
@@ -163,7 +166,8 @@ public interface PlanLocationsRepository extends EntityGraphJpaRepository<PlanLo
       + "left join geographic_level tgl on tgl.identifier = ptt.geographic_level_identifier "
       + "WHERE lh.entity_status = 'ACTIVE' AND gl.name = lh.node_order[array_position(lh.node_order,tgl.name)-1] "
       + "and  p.identifier = :planIdentifier) "
-      + "and jsonb_exists_any(l.location_property,ARRAY['surveyLocationType'])=false", nativeQuery = true)
+      + "and jsonb_exists_any(l.location_property,ARRAY['surveyLocationType'])=false "
+      + "and (l.instance_identifier IS NULL OR l.instance_identifier = (SELECT p_i.instance_identifier FROM plan p_i WHERE p_i.identifier = :planIdentifier))", nativeQuery = true)
   List<String> getPlanLocationsForHouseholdSurvey(UUID planIdentifier);
 
   @Query(value = "SELECT COUNT(DISTINCT location_identifier) " +

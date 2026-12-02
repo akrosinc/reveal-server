@@ -90,6 +90,9 @@ public class Location extends AbstractAuditableEntity {
   @Column(name = "population_data", columnDefinition = "jsonb")
   private PopulationResponseData populationData;
 
+  @Column(name = "instance_identifier")
+  private UUID instanceIdentifier;
+
   public Location(UUID identifier, String type, String name, LocationStatus status, UUID externalId,
       GeographicLevel geographicLevel,
       LocationBulk locationBulk) {

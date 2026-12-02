@@ -227,6 +227,13 @@ public class LocationRelationshipService {
     return locationRelationshipRepository.getLocationChildrenCount(locationHierarchyIdentifier);
   }
 
+  // children counts seen by a plan: shared locations and the sites/points of the plan's instance
+  public List<LocationChildrenCountProjection> getLocationChildrenCountForPlan(
+      UUID locationHierarchyIdentifier, UUID planIdentifier) {
+    return locationRelationshipRepository.getLocationChildrenCountForPlan(
+        locationHierarchyIdentifier, planIdentifier);
+  }
+
   public List<LocationChildrenCountProjection> getLocationAssignedChildrenCount(
       UUID locationHierarchyIdentifier, UUID planIdentifier) {
     return locationRelationshipRepository.getLocationAssignedChildrenCount(

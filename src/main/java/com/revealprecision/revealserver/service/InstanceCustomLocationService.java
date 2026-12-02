@@ -7,26 +7,28 @@ import com.revealprecision.revealserver.api.v1.dto.response.GeoTreeResponse;
 import com.revealprecision.revealserver.api.v1.dto.response.InstanceLocationEntityTagCountResponse;
 import com.revealprecision.revealserver.api.v1.dto.response.LocationResponse;
 import com.revealprecision.revealserver.config.InstanceContext;
-import com.revealprecision.revealserver.constants.EntityTagDataTypes;
 import com.revealprecision.revealserver.constants.EntityTagFieldTypes;
+import com.revealprecision.revealserver.constants.LocationConstants;
 import com.revealprecision.revealserver.enums.EntityStatus;
 import com.revealprecision.revealserver.enums.LocationStatus;
 import com.revealprecision.revealserver.exceptions.NotFoundException;
 import com.revealprecision.revealserver.persistence.domain.EntityTag;
 import com.revealprecision.revealserver.persistence.domain.GeographicLevel;
 import com.revealprecision.revealserver.persistence.domain.Instance;
-import com.revealprecision.revealserver.persistence.domain.InstanceCustomLocation;
 import com.revealprecision.revealserver.persistence.domain.Location;
 import com.revealprecision.revealserver.persistence.domain.LocationProperty;
+import com.revealprecision.revealserver.persistence.domain.LocationRelationship;
+import com.revealprecision.revealserver.persistence.domain.Plan;
 import com.revealprecision.revealserver.persistence.domain.aggregation.ImportAggregationNumeric;
 import com.revealprecision.revealserver.persistence.projection.LocationEntityTagCountProjection;
 import com.revealprecision.revealserver.persistence.repository.ImportAggregationNumericRepository;
-import com.revealprecision.revealserver.persistence.repository.InstanceCustomLocationRepository;
 import com.revealprecision.revealserver.persistence.repository.InstanceRepository;
+import com.revealprecision.revealserver.persistence.repository.LocationRelationshipRepository;
 import com.revealprecision.revealserver.persistence.repository.LocationRepository;
 import com.revealprecision.revealserver.util.JtsGeometryUtil;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,7 +46,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /*
 Instance custom locations drawn under a shared Health Facility, and points inside a custom location.
-Always scoped to the instance of the current request (X-Instance-ID, see InstanceContextFilter).
+Both are rows of the location table owned by an instance (location.instance_identifier), linked to
+their parent through location_relationship in the instance's hierarchy. Always scoped to the instance
+of the current request (X-Instance-ID, see InstanceContextFilter).
 */
 @Service
 @RequiredArgsConstructor
@@ -52,23 +56,45 @@ Always scoped to the instance of the current request (X-Instance-ID, see Instanc
 public class InstanceCustomLocationService {
 
   private final InstanceRepository instanceRepository;
-  private final InstanceCustomLocationRepository instanceCustomLocationRepository;
   private final LocationRepository locationRepository;
+  private final LocationRelationshipRepository locationRelationshipRepository;
   private final GeographicLevelService geographicLevelService;
   private final EntityTagService entityTagService;
   private final ImportAggregationNumericRepository importAggregationNumericRepository;
   private final MetadataService metadataService;
+  private final PlanService planService;
+  private final PlanLocationsService planLocationsService;
 
   /** Creates a custom location and its points in one transaction; any failure rolls everything back. */
   @Transactional
   public List<LocationResponse> createCustomLocation(InstanceCustomLocationRequest request) {
     Instance instance = findInstanceById(InstanceContext.get());
-    InstanceCustomLocation newCustomLocation = InstanceCustomLocation.builder().instance(instance).build();
-    InstanceCustomLocation builtCustomLocation = buildCustomLocation(newCustomLocation, request);
-    InstanceCustomLocation customLocation = instanceCustomLocationRepository.save(builtCustomLocation);
-    List<InstanceCustomLocation> points = savePoints(instance, customLocation, request);
-    incrementParentLocationTag(instance, customLocation.getParentLocation(), request.getTagName());
-    return toResponses(customLocation, points);
+    Location parentLocation = findParentLocation(request);
+    Location customLocation = locationRepository.save(buildCustomLocation(
+        Location.builder().instanceIdentifier(instance.getIdentifier()).build(), request));
+    LocationRelationship customLocationRelationship = saveRelationship(instance, customLocation,
+        parentLocation);
+    List<LocationRelationship> points = savePoints(instance, customLocationRelationship, request);
+    incrementParentLocationTag(instance, parentLocation, request.getTagName());
+    assignToPlan(instance, request.getPlanIdentifier(), customLocation);
+    return toResponses(customLocationRelationship, points);
+  }
+
+  /**
+   * Adds the created custom location to a plan of the instance; PlanLocationsService#assignLocation
+   * also adds its descendants (the points) according to the plan's intervention type.
+   */
+  private void assignToPlan(Instance instance, UUID planIdentifier, Location customLocation) {
+    if (planIdentifier == null) {
+      return;
+    }
+    Plan plan = planService.findPlanByIdentifier(planIdentifier);
+    if (plan.getInstance() == null
+        || !instance.getIdentifier().equals(plan.getInstance().getIdentifier())) {
+      throw new IllegalArgumentException(
+          "Plan " + planIdentifier + " does not belong to the current instance");
+    }
+    planLocationsService.assignLocation(planIdentifier, customLocation.getIdentifier());
   }
 
   /**
@@ -136,22 +162,19 @@ public class InstanceCustomLocationService {
 
   /** Custom locations of the current instance under a shared parent, each followed by its points. */
   public List<LocationResponse> getCustomLocations(UUID parentLocationId) {
-    UUID instanceId = InstanceContext.get();
-    List<InstanceCustomLocation> customLocations = instanceCustomLocationRepository
-        .findAllByInstance_IdentifierAndParentLocation_IdentifierOrderByName(instanceId,
-            parentLocationId);
+    Instance instance = findInstanceById(InstanceContext.get());
+    List<LocationRelationship> customLocations = findCustomLocations(instance,
+        List.of(parentLocationId));
     if (customLocations.isEmpty()) {
       return new ArrayList<>();
     }
-    Map<UUID, List<InstanceCustomLocation>> pointsByCustomLocation = instanceCustomLocationRepository
-        .findAllByInstance_IdentifierAndParent_IdentifierIn(instanceId,
-            customLocations.stream().map(InstanceCustomLocation::getIdentifier).collect(Collectors.toList()))
-        .stream()
-        .collect(Collectors.groupingBy(point -> point.getParent().getIdentifier()));
+    Map<UUID, List<LocationRelationship>> pointsByCustomLocation = findPointsByCustomLocation(
+        instance, customLocations);
 
     List<LocationResponse> response = new ArrayList<>();
-    customLocations.forEach(customLocation -> response.addAll(
-        toResponses(customLocation, pointsByCustomLocation.getOrDefault(customLocation.getIdentifier(), new ArrayList<>()))));
+    customLocations.forEach(customLocation -> response.addAll(toResponses(customLocation,
+        pointsByCustomLocation.getOrDefault(customLocation.getLocation().getIdentifier(),
+            new ArrayList<>()))));
     return response;
   }
 
@@ -166,24 +189,21 @@ public class InstanceCustomLocationService {
     }
     Map<UUID, GeoTreeResponse> nodes = new HashMap<>();
     indexTree(tree, nodes);
-    List<InstanceCustomLocation> customLocations = instanceCustomLocationRepository
-        .findAllByInstance_IdentifierAndParentLocation_IdentifierInOrderByName(instanceId,
-            nodes.keySet());
+    Instance instance = findInstanceById(instanceId);
+    List<LocationRelationship> customLocations = findCustomLocations(instance, nodes.keySet());
     if (customLocations.isEmpty()) {
       return;
     }
-    Map<UUID, List<InstanceCustomLocation>> pointsByCustomLocation = instanceCustomLocationRepository
-        .findAllByInstance_IdentifierAndParent_IdentifierIn(instanceId,
-            customLocations.stream().map(InstanceCustomLocation::getIdentifier).collect(Collectors.toList()))
-        .stream()
-        .collect(Collectors.groupingBy(point -> point.getParent().getIdentifier()));
+    Map<UUID, List<LocationRelationship>> pointsByCustomLocation = findPointsByCustomLocation(
+        instance, customLocations);
 
     customLocations.forEach(customLocation -> {
       GeoTreeResponse parent = nodes.get(customLocation.getParentLocation().getIdentifier());
       List<GeoTreeResponse> children = parent.getChildren() == null ? new ArrayList<>()
           : new ArrayList<>(parent.getChildren());
       children.add(LocationResponseFactory.instanceCustomLocationToGeoTree(customLocation,
-          pointsByCustomLocation.getOrDefault(customLocation.getIdentifier(), new ArrayList<>())));
+          pointsByCustomLocation.getOrDefault(customLocation.getLocation().getIdentifier(),
+              new ArrayList<>())));
       parent.setChildren(children);
     });
   }
@@ -211,6 +231,7 @@ public class InstanceCustomLocationService {
     }
     Instance instance = findInstanceById(InstanceContext.get());
     Location location = locationRepository.findById(request.getLocationId())
+        .filter(found -> isVisibleTo(found, instance))
         .orElseThrow(() -> new IllegalArgumentException("Location not found"));
 
     EntityTag entityTag = entityTagService.getEntityTagByTagName(request.getTag())
@@ -233,6 +254,7 @@ public class InstanceCustomLocationService {
       List<String> tags, LocalDate dataCaptureDate) {
     Instance instance = findInstanceById(InstanceContext.get());
     Location location = locationRepository.findById(locationId)
+        .filter(found -> isVisibleTo(found, instance))
         .orElseThrow(() -> new NotFoundException(Pair.of("identifier", locationId), Location.class));
     List<String> tagNames = tags == null ? new ArrayList<>()
         : tags.stream().distinct().collect(Collectors.toList());
@@ -271,97 +293,200 @@ public class InstanceCustomLocationService {
    */
   @Transactional
   public List<LocationResponse> updateCustomLocation(UUID identifier, InstanceCustomLocationRequest request) {
-    InstanceCustomLocation existingCustomLocation = findCustomLocation(identifier);
-    Location previousParentLocation = existingCustomLocation.getParentLocation();
-    InstanceCustomLocation builtCustomLocation = buildCustomLocation(existingCustomLocation, request);
-    InstanceCustomLocation customLocation = instanceCustomLocationRepository.save(builtCustomLocation);
-    moveParentLocationTag(customLocation, previousParentLocation, request.getTagName());
-    List<InstanceCustomLocation> currentPoints = findPoints(customLocation);
-    List<InstanceCustomLocation> points;
+    Instance instance = findInstanceById(InstanceContext.get());
+    LocationRelationship customLocationRelationship = findCustomLocation(instance, identifier);
+    Location previousParentLocation = customLocationRelationship.getParentLocation();
+    Location parentLocation = findParentLocation(request);
+
+    Location customLocation = locationRepository.save(
+        buildCustomLocation(customLocationRelationship.getLocation(), request));
+    customLocationRelationship.setLocation(customLocation);
+    if (previousParentLocation == null
+        || !previousParentLocation.getIdentifier().equals(parentLocation.getIdentifier())) {
+      customLocationRelationship.setParentLocation(parentLocation);
+      customLocationRelationship.setAncestry(
+          childAncestry(findRelationship(instance, parentLocation)));
+      customLocationRelationship = locationRelationshipRepository.save(customLocationRelationship);
+    }
+    moveParentLocationTag(instance, previousParentLocation, parentLocation, request.getTagName());
+
+    List<LocationRelationship> currentPoints = findPoints(instance, customLocationRelationship);
+    List<LocationRelationship> points;
     if (request.getPoints() == null) {
       String pointSubtype = locationSubtype(request);
       GeographicLevel pointGeographicLevel = findGeographicLevel(request.getPointGeographicLevelName());
+      List<UUID> pointAncestry = childAncestry(customLocationRelationship);
       currentPoints.forEach(point -> {
-        point.getMetadata().setLocationSubtype(pointSubtype);
-        point.setGeographicLevel(pointGeographicLevel);
+        Location pointLocation = point.getLocation();
+        if (pointLocation.getLocationProperty() == null) {
+          pointLocation.setLocationProperty(buildMetadata(pointLocation.getName(), pointSubtype));
+        } else {
+          pointLocation.getLocationProperty().setLocationSubtype(pointSubtype);
+        }
+        pointLocation.setGeographicLevel(pointGeographicLevel);
+        point.setLocation(locationRepository.save(pointLocation));
+        // the custom location may have moved to another parent
+        point.setAncestry(new ArrayList<>(pointAncestry));
       });
-      points = instanceCustomLocationRepository.saveAll(currentPoints);
+      points = locationRelationshipRepository.saveAll(currentPoints);
     } else {
-      instanceCustomLocationRepository.deleteAll(currentPoints);
-      points = savePoints(customLocation.getInstance(), customLocation, request);
+      deleteAll(currentPoints);
+      points = savePoints(instance, customLocationRelationship, request);
     }
-    return toResponses(customLocation, points);
+    return toResponses(customLocationRelationship, points);
   }
 
   /**
    * When a custom location's parent changes, moves the count for the request's tag from the previous
    * parent location to the new one.
    */
-  private void moveParentLocationTag(InstanceCustomLocation customLocation,
-      Location previousParentLocation, String tagName) {
-    Location parentLocation = customLocation.getParentLocation();
+  private void moveParentLocationTag(Instance instance, Location previousParentLocation,
+      Location parentLocation, String tagName) {
     if (StringUtils.isEmpty(tagName) || previousParentLocation == null
         || parentLocation == null
         || previousParentLocation.getIdentifier().equals(parentLocation.getIdentifier())) {
       return;
     }
-    addToParentLocationTag(customLocation.getInstance(), previousParentLocation, tagName, -1);
-    addToParentLocationTag(customLocation.getInstance(), parentLocation, tagName, 1);
+    addToParentLocationTag(instance, previousParentLocation, tagName, -1);
+    addToParentLocationTag(instance, parentLocation, tagName, 1);
   }
 
   /**
-   * Soft-deletes a custom location of the current instance with its points. When tagName is given,
-   * takes one off that tag on the custom location's parent location.
+   * Soft-deletes a custom location of the current instance with its points (the locations and their
+   * location_relationship rows). When tagName is given, takes one off that tag on the custom
+   * location's parent location.
    */
   @Transactional
   public void deleteCustomLocation(UUID identifier, String tagName) {
-    InstanceCustomLocation customLocation = findCustomLocation(identifier);
-    List<InstanceCustomLocation> points = findPoints(customLocation);
-    instanceCustomLocationRepository.deleteAll(points);
-    instanceCustomLocationRepository.delete(customLocation);
-    decrementParentLocationTag(customLocation.getInstance(), customLocation.getParentLocation(),
-        tagName);
+    Instance instance = findInstanceById(InstanceContext.get());
+    LocationRelationship customLocation = findCustomLocation(instance, identifier);
+    deleteAll(findPoints(instance, customLocation));
+    deleteAll(List.of(customLocation));
+    decrementParentLocationTag(instance, customLocation.getParentLocation(), tagName);
   }
 
-  private InstanceCustomLocation findCustomLocation(UUID identifier) {
-    return instanceCustomLocationRepository
-        .findByIdentifierAndInstance_Identifier(identifier, InstanceContext.get())
+  private void deleteAll(List<LocationRelationship> relationships) {
+    if (relationships.isEmpty()) {
+      return;
+    }
+    List<Location> locations = relationships.stream().map(LocationRelationship::getLocation)
+        .collect(Collectors.toList());
+    locationRelationshipRepository.deleteAll(relationships);
+    locationRepository.deleteAll(locations);
+  }
+
+  // a location owned by the instance, with its relationship in the instance's hierarchy
+  private LocationRelationship findCustomLocation(Instance instance, UUID identifier) {
+    Location location = locationRepository
+        .findByIdentifierAndInstanceIdentifier(identifier, instance.getIdentifier())
         .orElseThrow(() -> new NotFoundException(
-            Pair.of(InstanceCustomLocation.Fields.identifier, identifier),
-            InstanceCustomLocation.class));
+            Pair.of(Location.Fields.identifier, identifier), Location.class));
+    return locationRelationshipRepository
+        .findByLocationHierarchyIdentifierAndLocationIdentifier(
+            instance.getLocationHierarchy().getIdentifier(), location.getIdentifier())
+        .orElseThrow(() -> new NotFoundException(
+            Pair.of(Location.Fields.identifier, identifier), LocationRelationship.class));
   }
 
-  private List<InstanceCustomLocation> findPoints(InstanceCustomLocation customLocation) {
-    return instanceCustomLocationRepository.findAllByInstance_IdentifierAndParent_IdentifierIn(
-        customLocation.getInstance().getIdentifier(), List.of(customLocation.getIdentifier()));
+  // custom locations of the instance directly under the given shared locations; points are left
+  // out, their parent is a custom location and not a shared one
+  private List<LocationRelationship> findCustomLocations(Instance instance,
+      Collection<UUID> parentIdentifiers) {
+    if (parentIdentifiers.isEmpty()) {
+      return new ArrayList<>();
+    }
+    return locationRelationshipRepository.findInstanceLocationsByParents(instance.getIdentifier(),
+            instance.getLocationHierarchy().getIdentifier(), parentIdentifiers)
+        .stream()
+        .filter(relationship -> relationship.getParentLocation().getInstanceIdentifier() == null)
+        .collect(Collectors.toList());
   }
 
-  private List<LocationResponse> toResponses(InstanceCustomLocation customLocation,
-      List<InstanceCustomLocation> points) {
+  private Map<UUID, List<LocationRelationship>> findPointsByCustomLocation(Instance instance,
+      List<LocationRelationship> customLocations) {
+    List<UUID> customLocationIds = customLocations.stream()
+        .map(customLocation -> customLocation.getLocation().getIdentifier())
+        .collect(Collectors.toList());
+    return locationRelationshipRepository.findInstanceLocationsByParents(instance.getIdentifier(),
+            instance.getLocationHierarchy().getIdentifier(), customLocationIds)
+        .stream()
+        .collect(Collectors.groupingBy(point -> point.getParentLocation().getIdentifier()));
+  }
+
+  private List<LocationRelationship> findPoints(Instance instance,
+      LocationRelationship customLocation) {
+    return locationRelationshipRepository.findInstanceLocationsByParents(instance.getIdentifier(),
+        instance.getLocationHierarchy().getIdentifier(),
+        List.of(customLocation.getLocation().getIdentifier()));
+  }
+
+  private List<LocationResponse> toResponses(LocationRelationship customLocation,
+      List<LocationRelationship> points) {
     List<LocationResponse> response = new ArrayList<>();
     response.add(LocationResponseFactory.fromInstanceCustomLocation(customLocation));
     points.forEach(point -> response.add(LocationResponseFactory.fromInstanceCustomLocation(point)));
     return response;
   }
 
-  private InstanceCustomLocation buildCustomLocation(InstanceCustomLocation customLocation,
+  private Location findParentLocation(InstanceCustomLocationRequest request) {
+    if (request.getParentLocationIdentifier() == null) {
+      throw new IllegalArgumentException("parentLocationIdentifier is required");
+    }
+    return locationRepository.findById(request.getParentLocationIdentifier()).orElseThrow(
+        () -> new NotFoundException("Parent location not found"));
+  }
+
+  private Location buildCustomLocation(Location customLocation,
       InstanceCustomLocationRequest request) {
     String locationSubtype = locationSubtype(request);
-    Location parentLocation = locationRepository.findById(request.getParentLocationIdentifier()).orElseThrow(
-        () -> new NotFoundException("Parent location not found")
-    );
-
     GeographicLevel boundaryGeographicLevel = findGeographicLevel(request.getBoundaryGeographicLevelName());
     Geometry boundary = JtsGeometryUtil.withWgs84Srid(request.getLocationBoundary());
     LocationProperty metadata = buildMetadata(request.getName(), locationSubtype);
+    customLocation.setType(LocationConstants.FEATURE);
     customLocation.setName(request.getName());
     customLocation.setStatus(LocationStatus.ACTIVE);
-    customLocation.setParentLocation(parentLocation);
     customLocation.setGeographicLevel(boundaryGeographicLevel);
     customLocation.setGeometry(boundary);
-    customLocation.setMetadata(metadata);
+    customLocation.setLocationProperty(metadata);
     customLocation.setEntityStatus(EntityStatus.ACTIVE);
     return customLocation;
+  }
+
+  /**
+   * Links a location of the instance to its parent in the instance's hierarchy; the ancestry is the
+   * parent's ancestry followed by the parent, as for any other location of the hierarchy.
+   */
+  private LocationRelationship saveRelationship(Instance instance, Location location,
+      Location parentLocation) {
+    LocationRelationship relationship = LocationRelationship.builder()
+        .locationHierarchy(instance.getLocationHierarchy())
+        .location(location)
+        .parentLocation(parentLocation)
+        .ancestry(childAncestry(findRelationship(instance, parentLocation)))
+        .build();
+    relationship.setEntityStatus(EntityStatus.ACTIVE);
+    return locationRelationshipRepository.save(relationship);
+  }
+
+  private LocationRelationship findRelationship(Instance instance, Location location) {
+    return locationRelationshipRepository
+        .findByLocationHierarchyIdentifierAndLocationIdentifier(
+            instance.getLocationHierarchy().getIdentifier(), location.getIdentifier())
+        .orElseThrow(() -> new IllegalArgumentException(
+            "Location " + location.getIdentifier() + " is not in the instance's hierarchy"));
+  }
+
+  private List<UUID> childAncestry(LocationRelationship parentRelationship) {
+    List<UUID> ancestry = parentRelationship.getAncestry() == null ? new ArrayList<>()
+        : new ArrayList<>(parentRelationship.getAncestry());
+    ancestry.add(parentRelationship.getLocation().getIdentifier());
+    return ancestry;
+  }
+
+  // a shared location, or one owned by the instance
+  private boolean isVisibleTo(Location location, Instance instance) {
+    return location.getInstanceIdentifier() == null
+        || location.getInstanceIdentifier().equals(instance.getIdentifier());
   }
 
   // a point always has the same subtype as its custom location
@@ -369,32 +494,40 @@ public class InstanceCustomLocationService {
     return request.getLocationSubtype() == null ? null : request.getLocationSubtype().name();
   }
 
-  private List<InstanceCustomLocation> savePoints(Instance instance, InstanceCustomLocation customLocation,
-      InstanceCustomLocationRequest request) {
+  private List<LocationRelationship> savePoints(Instance instance,
+      LocationRelationship customLocationRelationship, InstanceCustomLocationRequest request) {
     if (request.getPoints() == null || request.getPoints().isEmpty()) {
       return new ArrayList<>();
     }
+    Location customLocation = customLocationRelationship.getLocation();
     String pointSubtype = locationSubtype(request);
     GeographicLevel pointGeographicLevel = findGeographicLevel(request.getPointGeographicLevelName());
-    List<InstanceCustomLocation> points = new ArrayList<>();
+    List<UUID> pointAncestry = childAncestry(customLocationRelationship);
+    List<LocationRelationship> points = new ArrayList<>();
     for (int i = 0; i < request.getPoints().size(); i++) {
       Point point = request.getPoints().get(i);
       String name = customLocation.getName() + " point " + (i + 1);
-      Geometry pointGeometry = JtsGeometryUtil.withWgs84Srid(point);
-      LocationProperty pointMetadata = buildMetadata(name, pointSubtype);
-      InstanceCustomLocation instanceCustomLocation = InstanceCustomLocation.builder()
-          .instance(instance)
+      Location pointLocation = Location.builder()
+          .instanceIdentifier(instance.getIdentifier())
+          .type(LocationConstants.FEATURE)
           .name(name)
           .status(LocationStatus.ACTIVE)
-          .parent(customLocation)
           .geographicLevel(pointGeographicLevel)
-          .geometry(pointGeometry)
-          .metadata(pointMetadata)
+          .geometry(JtsGeometryUtil.withWgs84Srid(point))
+          .locationProperty(buildMetadata(name, pointSubtype))
           .build();
-      instanceCustomLocation.setEntityStatus(EntityStatus.ACTIVE);
-      points.add(instanceCustomLocation);
+      pointLocation.setEntityStatus(EntityStatus.ACTIVE);
+
+      LocationRelationship relationship = LocationRelationship.builder()
+          .locationHierarchy(instance.getLocationHierarchy())
+          .location(locationRepository.save(pointLocation))
+          .parentLocation(customLocation)
+          .ancestry(new ArrayList<>(pointAncestry))
+          .build();
+      relationship.setEntityStatus(EntityStatus.ACTIVE);
+      points.add(relationship);
     }
-    return instanceCustomLocationRepository.saveAll(points);
+    return locationRelationshipRepository.saveAll(points);
   }
 
   private GeographicLevel findGeographicLevel(String name) {

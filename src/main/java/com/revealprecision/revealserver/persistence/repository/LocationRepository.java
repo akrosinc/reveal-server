@@ -22,6 +22,10 @@ import javax.transaction.Transactional;
 @Repository
 public interface LocationRepository extends JpaRepository<Location, UUID> {
 
+  Optional<Location> findByIdentifierAndInstanceIdentifier(UUID identifier,
+      UUID instanceIdentifier);
+
+
     @Query("SELECT l.identifier from Location l")
     Page<UUID> getAllLocationIdentifiers(Pageable pageable);
 

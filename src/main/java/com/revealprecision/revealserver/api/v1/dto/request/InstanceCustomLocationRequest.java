@@ -20,6 +20,12 @@ public class InstanceCustomLocationRequest {
 
   private UUID parentLocationIdentifier;
 
+  /**
+   * Plan of the current instance the created custom location (with its points) is assigned to.
+   * Optional; only used on create.
+   */
+  private UUID planIdentifier;
+
   private LocationSubtypeEnum locationSubtype;
 
   private String name;

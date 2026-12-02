@@ -332,8 +332,8 @@ public class PlanLocationsService {
       }
     }
 
-    Map<UUID, Long> childrenCount = locationRelationshipService.getLocationChildrenCount(
-            plan.getLocationHierarchy().getIdentifier())
+    Map<UUID, Long> childrenCount = locationRelationshipService.getLocationChildrenCountForPlan(
+            plan.getLocationHierarchy().getIdentifier(), plan.getIdentifier())
         .stream().filter(loc -> loc.getParentIdentifier() != null)
         .collect(Collectors.toMap(loc -> UUID.fromString(loc.getParentIdentifier()),
             LocationChildrenCountProjection::getChildrenCount));
