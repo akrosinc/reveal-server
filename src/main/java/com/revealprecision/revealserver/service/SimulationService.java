@@ -646,7 +646,7 @@ public class SimulationService {
             request.setDataSetYearFilter(eTagYearMap);
         }
 
-        Map<String, List<EntityMetadataResponse>> metadataMap = request.getCampaignManagementFeatures()
+        Map<String, List<EntityMetadataResponse>> metadataMap = (request.getCampaignManagementFeatures() && !BooleanUtils.isTrue(request.getIncludeLocationMetadata()))
               ? Collections.emptyMap()
               : fetchLocationsMetaData(locationHierarchy.getIdentifier(),
                   tagsMap, locationsIds, request.getDataSetYearFilter(), getPlanIdentifierFilter(simulation));
@@ -688,15 +688,24 @@ public class SimulationService {
         });
 
         List<CompletableFuture<Void>> tasks = new ArrayList<>();
-        if (request.getCampaignManagementFeatures()) {
+
+        if(BooleanUtils.isTrue(request.getIncludeLocationMetadata()) && BooleanUtils.isTrue(request.getIncludeTeamsInformation())){
             tasks.add(CompletableFuture.runAsync(() -> applyPlanAssignments(locations, simulation)));
             tasks.add(CompletableFuture.runAsync(() -> applyBusinessStatus(locations, locationHierarchy.getIdentifier(), simulation)));
-        } else {
             tasks.add(CompletableFuture.runAsync(() -> applyMetadataAndPopulationData(locations,metadataMap, locationDetailsProjections)));
             tasks.add(CompletableFuture.runAsync(() -> applyStructureCounts(locations, locationHierarchy.getIdentifier())));
         }
-        CompletableFuture.allOf(tasks.toArray(new CompletableFuture[0])).join();
+        else{
+            if (request.getCampaignManagementFeatures()) {
+                tasks.add(CompletableFuture.runAsync(() -> applyPlanAssignments(locations, simulation)));
+                tasks.add(CompletableFuture.runAsync(() -> applyBusinessStatus(locations, locationHierarchy.getIdentifier(), simulation)));
+            } else {
+                tasks.add(CompletableFuture.runAsync(() -> applyMetadataAndPopulationData(locations,metadataMap, locationDetailsProjections)));
+                tasks.add(CompletableFuture.runAsync(() -> applyStructureCounts(locations, locationHierarchy.getIdentifier())));
+            }
+        }
 
+        CompletableFuture.allOf(tasks.toArray(new CompletableFuture[0])).join();
 
         return locations.stream().filter(
             l -> l.getType() != null && l.getGeometry() != null

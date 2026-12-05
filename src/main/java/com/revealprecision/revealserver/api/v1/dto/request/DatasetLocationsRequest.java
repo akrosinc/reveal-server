@@ -23,4 +23,6 @@ public class DatasetLocationsRequest {
     private Map<UUID, Integer> dataSetYearFilter;
     private List<UUID> userDatasetIds;
     private List<String> userTagNames;
+    private Boolean includeTeamsInformation;
+    private Boolean includeLocationMetadata;
 }
