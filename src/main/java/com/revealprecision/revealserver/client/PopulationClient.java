@@ -32,8 +32,8 @@ public class PopulationClient {
         builder.baseUrl(baseUrl);
         builder.defaultHeader("Content-Type", "application/json");
         builder.defaultHeader("Authorization", "Token " + token);
-        builder.defaultHeader("DS-NAME", dsName);
-        builder.defaultHeader("DS-YEAR", dsYear);
+        builder.defaultHeader("ds_name", dsName);
+        builder.defaultHeader("ds_year", dsYear);
         this.webClient = builder
                 .build();
     }
