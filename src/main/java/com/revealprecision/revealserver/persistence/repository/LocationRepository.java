@@ -31,7 +31,7 @@ public interface LocationRepository extends JpaRepository<Location, UUID> {
 
     List<Location> findByIdentifierIn(List<UUID> ids);
 
-    @Query("select l.identifier from Location l where l.geographicLevel.name != 'structure'")
+    @Query("select l.identifier from Location l where l.geographicLevel.name != 'structure' and st_geometrytype(l.geometry) <> 'ST_Point'")
     Set<UUID> findAllIdentifiers();
 
     @Query("select new com.revealprecision.revealserver.persistence.projection.LocationWithAncestryProjection(l, lr.ancestry, " +
@@ -44,7 +44,7 @@ public interface LocationRepository extends JpaRepository<Location, UUID> {
             "group by l.identifier, lr.ancestry ")
     List<LocationWithAncestryProjection> getAllTargetAreasOfPlan(@Param("planId") UUID planId, @Param("levelsList") String levelsList);
 
-    @Query(value = "select cast(l.identifier as varchar) as identifier, l.type as type, to_json(l.geometry as geometry, lr.ancestry as ancestry  \n" +
+    @Query(value = "select cast(l.identifier as varchar) as identifier, l.type as type, to_json(l.geometry as geometry), lr.ancestry as ancestry  \n" +
             "from location l " +
             "left join plan_locations pl on pl.location_identifier = l.identifier " +
             "left join location_relationship lr on lr.location_identifier = l.identifier " +

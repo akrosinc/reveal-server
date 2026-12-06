@@ -32,31 +32,32 @@ public class PopulationClient {
         builder.baseUrl(baseUrl);
         builder.defaultHeader("Content-Type", "application/json");
         builder.defaultHeader("Authorization", "Token " + token);
-        builder.defaultHeader("ds_name", dsName);
-        builder.defaultHeader("ds_year", dsYear);
+        builder.defaultHeader("DS-NAME", dsName);
+        builder.defaultHeader("DS-YEAR", dsYear);
         this.webClient = builder
                 .build();
     }
 
     public Mono<PopulationResponse> getPopulationForLocation(String polygonType, List<Object> locationCoordinates) {
-        return webClient.post()
-                .uri("/api/geodata/population/")
-                .bodyValue(new PopulationRequest(polygonType, locationCoordinates))
-                .exchangeToMono(response -> {
-                    String contentType = response.headers().contentType()
-                            .map(MediaType::toString)
-                            .orElse("unknown");
-                    if (contentType.equals(MediaType.APPLICATION_JSON_VALUE)) {
-                        return response.bodyToMono(PopulationResponse.class);
-                    } else {
-                        return response.bodyToMono(String.class)
-                                .doOnNext(body -> log.warn("Body {}", body))
-                                .then(Mono.empty());
-                    }
-                })
-                .doOnError(err ->
-                        log.error("Population Client's API failed: {}", err.getMessage())
-                );
-
+      return webClient.post()
+          .uri("/api/geodata/population/")
+          .bodyValue(new PopulationRequest(polygonType, locationCoordinates))
+          .exchangeToMono(response -> {
+            if (response.statusCode().isError()) {
+              return response.createException().flatMap(Mono::error);
+            }
+            boolean isJson = response.headers().contentType()
+                .map(MediaType.APPLICATION_JSON::isCompatibleWith)
+                .orElse(false);
+            if (isJson) {
+              return response.bodyToMono(PopulationResponse.class);
+            }
+            return response.bodyToMono(String.class)
+                .doOnNext(body -> log.warn("Body {}", body))
+                .then(Mono.empty());
+          })
+          .doOnError(err ->
+              log.error("Population Client's API failed: {}", err.getMessage())
+          );
     }
 }
