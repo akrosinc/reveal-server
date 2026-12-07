@@ -526,8 +526,24 @@ public class LocationService {
     return locationRepository.getAllTargetAreasOfPlan(planId, targetAreaLevel);
   }
 
-  public Mono<PopulationResponseData> getPopulationDataForLocation(UUID locationId) {
+  /**
+   * Returns population data for a location.
+   *
+   * @param fetchFromApi when true, always calls the population API and stores the result on the
+   *                     location; when false, returns the population data already stored on the
+   *                     location, falling back to the API only if nothing is stored yet.
+   */
+  public Mono<PopulationResponseData> getPopulationDataForLocation(UUID locationId,
+      boolean fetchFromApi) {
     Location location = findByIdentifier(locationId);
+    if (!fetchFromApi && location.getPopulationData() != null) {
+      return Mono.just(location.getPopulationData());
+    }
+    return fetchPopulationDataFromApi(location);
+  }
+
+  private Mono<PopulationResponseData> fetchPopulationDataFromApi(Location location) {
+    UUID locationId = location.getIdentifier();
     var geoJson = JtsGeometryUtil.toGeoJson(location.getGeometry());
     List<Object> coordinates = geoJson.getCoordinates();
     var coordinatesWithElevation = addElevation(coordinates);

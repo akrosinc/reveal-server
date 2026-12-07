@@ -54,7 +54,8 @@ public class StartupService {
     }
 
     public void fetchAndProcessPopulationData() {
-        Set<UUID> locationsIds = locationRepository.findAllIdentifiers();
+        Set<UUID> locationsIds = locationRepository.findAllIdentifiersWithoutPopulationData();
+        log.info("Fetching population data for {} locations without population data", locationsIds.size());
         Flux.fromIterable(locationsIds)
             .delayElements(Duration.ofMillis(333))
             .flatMap(id -> Mono.defer(() -> getPopulationDataForLocation(id)

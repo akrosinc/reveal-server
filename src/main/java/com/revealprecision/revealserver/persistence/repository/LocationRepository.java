@@ -34,6 +34,9 @@ public interface LocationRepository extends JpaRepository<Location, UUID> {
     @Query("select l.identifier from Location l where l.geographicLevel.name != 'structure' and st_geometrytype(l.geometry) <> 'ST_Point'")
     Set<UUID> findAllIdentifiers();
 
+    @Query("select l.identifier from Location l where l.geographicLevel.name != 'structure' and st_geometrytype(l.geometry) <> 'ST_Point' and l.populationData is null")
+    Set<UUID> findAllIdentifiersWithoutPopulationData();
+
     @Query("select new com.revealprecision.revealserver.persistence.projection.LocationWithAncestryProjection(l, lr.ancestry, " +
             "count(pa.organization.identifier)) " +
             "from Location l " +

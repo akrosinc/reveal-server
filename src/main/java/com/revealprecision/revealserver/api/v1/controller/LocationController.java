@@ -173,7 +173,9 @@ public class LocationController {
     }
 
     @GetMapping("/{locationId}/population")
-    public ResponseEntity<Mono<PopulationResponseData>> getPopulationDataForLocation(@PathVariable("locationId") UUID locationId) {
-        return ResponseEntity.ok( locationService.getPopulationDataForLocation(locationId));
+    public ResponseEntity<Mono<PopulationResponseData>> getPopulationDataForLocation(
+            @PathVariable("locationId") UUID locationId,
+            @RequestParam(value = "fetchFromApi", defaultValue = "true") boolean fetchFromApi) {
+        return ResponseEntity.ok(locationService.getPopulationDataForLocation(locationId, fetchFromApi));
     }
 }
