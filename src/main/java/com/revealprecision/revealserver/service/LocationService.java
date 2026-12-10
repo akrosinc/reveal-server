@@ -89,7 +89,7 @@ public class LocationService {
   private final PlanService planService;
 
   public Location createLocation(LocationRequest locationRequest, UUID parentLocationId,
-          boolean buildHierarchy)
+          boolean buildHierarchy, UUID hierarchyIdentifier, UUID instanceIdentifier)
       throws Exception {
     GeographicLevel geographicLevel = geographicLevelService.findByName(
         locationRequest.getProperties().getGeographicLevel());
@@ -106,6 +106,7 @@ public class LocationService {
         .status(locationRequest.getProperties().getStatus())
         .locationProperty(locationRequest.getProperties())
         .hashValue(hash)
+        .instanceIdentifier(instanceIdentifier)
         .externalId(locationRequest.getProperties().getExternalId()).build();
     if (locationRequest.getProperties().getExternalId() != null) {
       locationToSave.setIdentifier(locationRequest.getProperties().getExternalId());
@@ -120,7 +121,9 @@ public class LocationService {
               : null;
 
       if (parentLocation != null) {
-        LocationHierarchy locationHierarchy = locationHierarchyService.getActiveLocationHierarchy();
+        LocationHierarchy locationHierarchy = hierarchyIdentifier != null
+            ? locationHierarchyService.findByIdentifier(hierarchyIdentifier)
+            : locationHierarchyService.getActiveLocationHierarchy();
         locationRelationshipService.createLocationRelationship(parentLocation, savedLocation,
             locationHierarchy);
       } else {

@@ -301,7 +301,7 @@ public class TaskFacadeService {
       } else {
         //Let's add the new location
         LocationRequest locationRequest = taskDto.getLocationRequest();
-        location = locationService.createLocation(locationRequest,null , false);
+        location = locationService.createLocation(locationRequest, null, false, null, null);
         if (ActionUtils.isActionForLocation(action)) {
           task.setLocation(location);
         }

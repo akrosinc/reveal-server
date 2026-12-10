@@ -59,7 +59,7 @@ public class LocationController {
             @Valid @RequestBody LocationRequest locationRequest) throws Exception {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(LocationResponseFactory.fromEntity(
-                        locationService.createLocation(locationRequest, null, false)));
+                        locationService.createLocation(locationRequest, null, false, null, null)));
     }
 
     @Operation(summary = "Fetch a Location by Identifier",

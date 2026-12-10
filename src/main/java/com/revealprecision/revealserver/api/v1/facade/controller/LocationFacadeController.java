@@ -53,9 +53,11 @@ public class LocationFacadeController {
   @PostMapping(value = "/add", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<String> addSyncedStructures(
       @RequestBody List<CreateLocationRequest> locations,
-      @RequestParam(value = IS_JURISDICTION, defaultValue = FALSE, required = false) boolean isJurisdiction) {
+      @RequestParam(value = IS_JURISDICTION, defaultValue = FALSE, required = false) boolean isJurisdiction,
+      @RequestParam(value = "planIdentifier", required = false) UUID planIdentifier,
+      @RequestParam(value = "hierarchyIdentifier", required = false) UUID hierarchyIdentifier) {
     Set<String> locationRequestsWithErrors = locationFacadeService
-        .saveSyncedLocations(locations);
+        .saveSyncedLocations(locations, planIdentifier, hierarchyIdentifier);
     String message = locationRequestsWithErrors.isEmpty() ? "All Locations  processed"
         : ("Locations with Ids not processed: " + String.join(",", locationRequestsWithErrors));
     return ResponseEntity.status(HttpStatus.CREATED).body(message);
