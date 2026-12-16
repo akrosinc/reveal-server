@@ -13,6 +13,7 @@ import javax.persistence.JoinColumn;
 import javax.persistence.ManyToMany;
 import javax.persistence.ManyToOne;
 import lombok.AllArgsConstructor;
+import org.locationtech.jts.geom.Geometry;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -45,8 +46,8 @@ public class LocationStage extends AbstractAuditableEntity {
   @ColumnDefault(value = "feature")
   private String type;
 
-  @Type(type = "jsonb")
-  @Column(columnDefinition = "jsonb")
+  // PostGIS geometry(Geometry,4326)
+  @Column(name = "geometry", columnDefinition = "geometry(Geometry,4326)")
   private Geometry geometry;
 
   private String name;

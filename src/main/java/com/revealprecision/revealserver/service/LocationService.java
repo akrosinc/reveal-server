@@ -1,5 +1,6 @@
 package com.revealprecision.revealserver.service;
 
+import com.revealprecision.revealserver.util.JtsGeometryUtil;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.mapping;
 import static java.util.stream.Collectors.toMap;
@@ -88,7 +89,7 @@ public class LocationService {
   private final PlanService planService;
 
   public Location createLocation(LocationRequest locationRequest, UUID parentLocationId,
-          boolean buildHierarchy)
+          boolean buildHierarchy, UUID hierarchyIdentifier, UUID instanceIdentifier)
       throws Exception {
     GeographicLevel geographicLevel = geographicLevelService.findByName(
         locationRequest.getProperties().getGeographicLevel());
@@ -100,11 +101,12 @@ public class LocationService {
         .getBytes(StandardCharsets.UTF_8)));
 
     var locationToSave = Location.builder().geographicLevel(geographicLevel)
-        .type(locationRequest.getType()).geometry(locationRequest.getGeometry())
+        .type(locationRequest.getType()).geometry(JtsGeometryUtil.fromGeoJson(locationRequest.getGeometry()))
         .name(locationRequest.getProperties().getName())
         .status(locationRequest.getProperties().getStatus())
         .locationProperty(locationRequest.getProperties())
         .hashValue(hash)
+        .instanceIdentifier(instanceIdentifier)
         .externalId(locationRequest.getProperties().getExternalId()).build();
     if (locationRequest.getProperties().getExternalId() != null) {
       locationToSave.setIdentifier(locationRequest.getProperties().getExternalId());
@@ -119,7 +121,9 @@ public class LocationService {
               : null;
 
       if (parentLocation != null) {
-        LocationHierarchy locationHierarchy = locationHierarchyService.getActiveLocationHierarchy();
+        LocationHierarchy locationHierarchy = hierarchyIdentifier != null
+            ? locationHierarchyService.findByIdentifier(hierarchyIdentifier)
+            : locationHierarchyService.getActiveLocationHierarchy();
         locationRelationshipService.createLocationRelationship(parentLocation, savedLocation,
             locationHierarchy);
       } else {
@@ -525,12 +529,29 @@ public class LocationService {
     return locationRepository.getAllTargetAreasOfPlan(planId, targetAreaLevel);
   }
 
-  public Mono<PopulationResponseData> getPopulationDataForLocation(UUID locationId) {
+  /**
+   * Returns population data for a location.
+   *
+   * @param fetchFromApi when true, always calls the population API and stores the result on the
+   *                     location; when false, returns the population data already stored on the
+   *                     location, falling back to the API only if nothing is stored yet.
+   */
+  public Mono<PopulationResponseData> getPopulationDataForLocation(UUID locationId,
+      boolean fetchFromApi) {
     Location location = findByIdentifier(locationId);
-    List<Object> coordinates = location.getGeometry().getCoordinates();
+    if (!fetchFromApi && location.getPopulationData() != null) {
+      return Mono.just(location.getPopulationData());
+    }
+    return fetchPopulationDataFromApi(location);
+  }
+
+  private Mono<PopulationResponseData> fetchPopulationDataFromApi(Location location) {
+    UUID locationId = location.getIdentifier();
+    var geoJson = JtsGeometryUtil.toGeoJson(location.getGeometry());
+    List<Object> coordinates = geoJson.getCoordinates();
     var coordinatesWithElevation = addElevation(coordinates);
     Mono<PopulationResponse> response = populationClient.getPopulationForLocation(
-        location.getGeometry().getType(), coordinatesWithElevation);
+        geoJson.getType(), coordinatesWithElevation);
     return response.flatMap(res -> {
       if (res.getResults() != null && !res.getResults().isEmpty()) {
         var population = res.getResults().get(0).getPopulationData();

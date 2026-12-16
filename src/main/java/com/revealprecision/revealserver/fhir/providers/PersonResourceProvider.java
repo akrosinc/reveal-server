@@ -1,5 +1,6 @@
 package com.revealprecision.revealserver.fhir.providers;
 
+import com.revealprecision.revealserver.util.JtsGeometryUtil;
 import ca.uhn.fhir.rest.annotation.Create;
 import ca.uhn.fhir.rest.annotation.IdParam;
 import ca.uhn.fhir.rest.annotation.Read;
@@ -151,7 +152,7 @@ public class PersonResourceProvider implements IResourceProvider {
 
     Attachment attachment = new Attachment();
     attachment.setContentType("application/geo+json");
-    attachment.setData(location.getGeometry().toString().getBytes());
+    attachment.setData(JtsGeometryUtil.toGeoJson(location.getGeometry()).toString().getBytes());
 
     Extension extension = address.addExtension()
         .setUrl("http://hl7.org/fhir/StructureDefinition/geolocation");

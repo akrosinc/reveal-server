@@ -1,5 +1,6 @@
 package com.revealprecision.revealserver.messaging.listener;
 
+import com.revealprecision.revealserver.util.JtsGeometryUtil;
 import static com.revealprecision.revealserver.api.v1.facade.factory.EntityMetaDataElasticFactory.getEntityMetadataElastic;
 
 import com.revealprecision.revealserver.constants.EntityTagDataAggregationMethods;
@@ -150,7 +151,7 @@ public class LocationIdListener extends Listener {
       locationElastic.setId(location.getIdentifier().toString());
       locationElastic.setExternalId(location.getExternalId().toString());
       locationElastic.setName(location.getName());
-      locationElastic.setGeometry(location.getGeometry());
+      locationElastic.setGeometry(JtsGeometryUtil.toGeoJson(location.getGeometry()));
       locationElastic.setLevel(location.getGeographicLevel().getName());
 
       if (numericAggregatePerLocation.containsKey(location.getIdentifier().toString())) {

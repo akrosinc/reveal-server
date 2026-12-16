@@ -4,15 +4,19 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
 import com.revealprecision.revealserver.api.v1.dto.response.EntityMetadataResponse;
+import com.revealprecision.revealserver.api.v1.dto.response.GeoTreeResponse;
 import com.revealprecision.revealserver.api.v1.dto.response.LocationPropertyResponse;
 import com.revealprecision.revealserver.api.v1.dto.response.LocationResponse;
+import com.revealprecision.revealserver.constants.LocationConstants;
 import com.revealprecision.revealserver.enums.SummaryEnum;
 import com.revealprecision.revealserver.persistence.domain.Location;
+import com.revealprecision.revealserver.persistence.domain.LocationRelationship;
 import com.revealprecision.revealserver.persistence.es.HierarchyDetailsElastic;
 import com.revealprecision.revealserver.persistence.es.LocationElastic;
 import com.revealprecision.revealserver.persistence.projection.LocationWithAncestryProjection;
 import com.revealprecision.revealserver.persistence.projection.LocationWithChildrenCountProjection;
 import com.revealprecision.revealserver.persistence.projection.PlanLocationDetails;
+import com.revealprecision.revealserver.util.JtsGeometryUtil;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -31,10 +35,51 @@ public class LocationResponseFactory {
 
   public static LocationResponse fromEntity(Location location) {
     return LocationResponse.builder().identifier(location.getIdentifier())
-        .type(location.getType()).geometry(location.getGeometry()).properties(
+        .type(location.getType()).geometry(JtsGeometryUtil.toGeoJson(location.getGeometry())).properties(
             LocationPropertyResponse.builder().name(location.getName()).status(location.getStatus())
                 .externalId(location.getExternalId())
                 .geographicLevel(location.getGeographicLevel().getName()).build()).build();
+  }
+
+  // an instance custom location (site) or point: a location owned by an instance, linked to its
+  // parent through location_relationship
+  public static LocationResponse fromInstanceCustomLocation(LocationRelationship relationship) {
+    return LocationResponse.builder()
+        .identifier(relationship.getLocation().getIdentifier())
+        .type(LocationConstants.FEATURE)
+        .geometry(JtsGeometryUtil.toGeoJson(relationship.getLocation().getGeometry()))
+        .properties(instanceCustomLocationProperties(relationship))
+        .build();
+  }
+
+  // location tree node of an instance custom location (no geometry, like the other tree nodes);
+  // a custom location's points are its children
+  public static GeoTreeResponse instanceCustomLocationToGeoTree(LocationRelationship relationship,
+      List<LocationRelationship> children) {
+    return GeoTreeResponse.builder()
+        .identifier(relationship.getLocation().getIdentifier())
+        .type(LocationConstants.FEATURE)
+        .properties(instanceCustomLocationProperties(relationship))
+        .children(children.stream()
+            .map(child -> instanceCustomLocationToGeoTree(child, new ArrayList<>()))
+            .collect(Collectors.toList()))
+        .build();
+  }
+
+  // parentIdentifier is the shared Health Facility for a custom location, and the custom location
+  // for a point
+  private static LocationPropertyResponse instanceCustomLocationProperties(
+      LocationRelationship relationship) {
+    Location location = relationship.getLocation();
+    String locationSubtype = location.getLocationProperty() == null ? null
+        : location.getLocationProperty().getLocationSubtype();
+    return LocationPropertyResponse.builder()
+        .name(location.getName())
+        .status(location.getStatus())
+        .parentIdentifier(relationship.getParentLocation() == null ? null
+            : relationship.getParentLocation().getIdentifier())
+        .locationSubtype(locationSubtype)
+        .build();
   }
 
   public static List<LocationResponse> fromEntityList(List<Location> locations) {
@@ -52,7 +97,7 @@ public class LocationResponseFactory {
     return LocationResponse.builder()
             .identifier(location.getIdentifier())
             .type(location.getType())
-            .geometry(location.getGeometry())
+            .geometry(JtsGeometryUtil.toGeoJson(location.getGeometry()))
             .ancestry(ancestry)
             .properties(
                     LocationPropertyResponse.builder()
@@ -70,7 +115,7 @@ public class LocationResponseFactory {
     return LocationResponse.builder()
         .identifier(location.getIdentifier())
         .type(location.getType())
-        .geometry(location.getGeometry())
+        .geometry(JtsGeometryUtil.toGeoJson(location.getGeometry()))
         .properties(
             LocationPropertyResponse.builder()
                 .name(location.getName())
@@ -86,7 +131,7 @@ public class LocationResponseFactory {
     return LocationResponse.builder()
             .identifier(location.getIdentifier())
             .type(location.getType())
-            .geometry(location.getGeometry())
+            .geometry(JtsGeometryUtil.toGeoJson(location.getGeometry()))
             .properties(
                     LocationPropertyResponse.builder()
                             .name(location.getName())
@@ -128,7 +173,7 @@ public class LocationResponseFactory {
     return LocationResponse.builder()
         .identifier(planLocationDetails.getLocation().getIdentifier())
         .type(planLocationDetails.getLocation().getType())
-        .geometry(planLocationDetails.getLocation().getGeometry())
+        .geometry(JtsGeometryUtil.toGeoJson(planLocationDetails.getLocation().getGeometry()))
         .properties(
             LocationPropertyResponse.builder()
                 .name(planLocationDetails.getLocation().getName())
@@ -258,7 +303,7 @@ public class LocationResponseFactory {
 
 
     return LocationResponse.builder().identifier(locationWithAncestryProjection.getLocation().getIdentifier())
-        .type(locationWithAncestryProjection.getLocation().getType()).geometry(locationWithAncestryProjection.getLocation().getGeometry()).properties(
+        .type(locationWithAncestryProjection.getLocation().getType()).geometry(JtsGeometryUtil.toGeoJson(locationWithAncestryProjection.getLocation().getGeometry())).properties(
             LocationPropertyResponse.builder().name(locationWithAncestryProjection.getLocation().getName())
                 .status(locationWithAncestryProjection.getLocation().getStatus())
                 .externalId(locationWithAncestryProjection.getLocation().getExternalId())

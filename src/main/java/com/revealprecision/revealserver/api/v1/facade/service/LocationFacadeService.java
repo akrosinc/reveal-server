@@ -8,11 +8,13 @@ import com.revealprecision.revealserver.api.v1.facade.models.PhysicalLocation;
 import com.revealprecision.revealserver.api.v1.facade.request.LocationSyncRequest;
 import com.revealprecision.revealserver.constants.LocationConstants;
 import com.revealprecision.revealserver.persistence.domain.Organization;
+import com.revealprecision.revealserver.persistence.domain.Plan;
 import com.revealprecision.revealserver.persistence.projection.LocationWithParentProjection;
 import com.revealprecision.revealserver.persistence.repository.LocationRelationshipRepository;
 import com.revealprecision.revealserver.service.LocationRelationshipService;
 import com.revealprecision.revealserver.service.LocationService;
 import com.revealprecision.revealserver.service.UserService;
+import com.revealprecision.revealserver.service.PlanService;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -38,6 +40,8 @@ public class LocationFacadeService {
   private final LocationRelationshipService locationRelationshipService;
 
   private final PhysicalLocationResponseFactory physicalLocationResponseFactory;
+
+  private final PlanService planService;
 
   private final LocationRelationshipRepository locationRelationshipRepository;
 
@@ -81,14 +85,30 @@ public class LocationFacadeService {
     return headers;
   }
 
-  public Set<String> saveSyncedLocations(List<CreateLocationRequest> createLocationRequests) {
+  /**
+   * Saves synced locations. When a plan is given, the locations belong to the plan's instance and
+   * are linked in the plan's hierarchy (unless a hierarchy is given explicitly). Without a plan,
+   * the locations are added to the given (or active) hierarchy with no instance.
+   */
+  public Set<String> saveSyncedLocations(List<CreateLocationRequest> createLocationRequests,
+      UUID planIdentifier, UUID hierarchyIdentifier) {
+    UUID instanceIdentifier = null;
+    if (planIdentifier != null) {
+      Plan plan = planService.findPlanByIdentifier(planIdentifier);
+      if (plan.getInstance() != null) {
+        instanceIdentifier = plan.getInstance().getIdentifier();
+      }
+      if (hierarchyIdentifier == null && plan.getLocationHierarchy() != null) {
+        hierarchyIdentifier = plan.getLocationHierarchy().getIdentifier();
+      }
+    }
     Set<String> locationRequestsWithErrors = new HashSet<>();
     Map<LocationRequest, UUID> locationRequestWithParent = LocationRequestFactory
         .fromPhysicalLocationRequests(createLocationRequests);
     for (Entry<LocationRequest, UUID> locationRequestUUIDEntry : locationRequestWithParent.entrySet()) {
       try {
         locationService.createLocation(locationRequestUUIDEntry.getKey(),
-            locationRequestUUIDEntry.getValue(),true);
+            locationRequestUUIDEntry.getValue(), true, hierarchyIdentifier, instanceIdentifier);
       } catch (Exception e) {
         log.error(e.getMessage(), e);
         locationRequestsWithErrors.add(

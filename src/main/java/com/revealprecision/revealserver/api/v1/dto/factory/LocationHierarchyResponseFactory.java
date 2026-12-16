@@ -1,5 +1,6 @@
 package com.revealprecision.revealserver.api.v1.dto.factory;
 
+import com.revealprecision.revealserver.util.JtsGeometryUtil;
 import com.revealprecision.revealserver.api.v1.dto.response.GeoTree;
 import com.revealprecision.revealserver.api.v1.dto.response.GeoTreeResponse;
 import com.revealprecision.revealserver.api.v1.dto.response.LocationHierarchyResponse;
@@ -61,7 +62,7 @@ public class LocationHierarchyResponseFactory {
     List<GeoTreeResponse> geoTreeResponses = locationRelationships.stream()
         .map(lr -> GeoTreeResponse.builder()
             .identifier(lr.getLocation().getIdentifier())
-            .geometry(includeGeometry ? lr.getLocation().getGeometry() : null)
+            .geometry(includeGeometry ? JtsGeometryUtil.toGeoJson(lr.getLocation().getGeometry()) : null)
             .properties(LocationPropertyResponse.builder()
                 .parentIdentifier((lr.getParentLocation() == null) ? rootParentId
                     : lr.getParentLocation().getIdentifier())
@@ -125,7 +126,7 @@ public class LocationHierarchyResponseFactory {
         .parentIdentifier(node.getParent())
         .build();
     var geoTreeResponse = GeoTreeResponse.builder().identifier(node.getId())
-       .geometry(includeGeometry ? node.getNode().getGeometry() : null)
+       .geometry(includeGeometry ? JtsGeometryUtil.toGeoJson(node.getNode().getGeometry()) : null)
         .properties(locationPropertyResponse).build();
     List<GeoTreeResponse> children = new ArrayList<>();
     if (node.getChildren() != null) {

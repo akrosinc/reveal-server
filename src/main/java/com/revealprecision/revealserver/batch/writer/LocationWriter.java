@@ -1,5 +1,6 @@
 package com.revealprecision.revealserver.batch.writer;
 
+import com.revealprecision.revealserver.util.JtsGeometryUtil;
 import com.revealprecision.revealserver.enums.EntityStatus;
 import com.revealprecision.revealserver.persistence.domain.Location;
 import com.revealprecision.revealserver.persistence.domain.LocationBulk;
@@ -68,10 +69,12 @@ public class LocationWriter implements ItemWriter<Location> {
     }
 
     itemsToSave.forEach(location -> {
-      String hash = ElasticModelUtil.bytesToHex(digest.digest(location
-          .getGeometry()
-          .toString()
-          .getBytes(StandardCharsets.UTF_8)));
+      // hash is set by LocationItemProcessor from the request GeoJSON; fall back to the stored geometry
+      String hash = location.getHashValue() != null ? location.getHashValue()
+          : ElasticModelUtil.bytesToHex(digest.digest(JtsGeometryUtil.toGeoJson(location
+              .getGeometry())
+              .toString()
+              .getBytes(StandardCharsets.UTF_8)));
       hashes.add(hash);
 
       location.setIdentifier(location.getIdentifier());
@@ -86,7 +89,7 @@ public class LocationWriter implements ItemWriter<Location> {
       loc.setId(location.getIdentifier().toString());
       loc.setLevel(location.getGeographicLevel().getName());
       loc.setName(location.getName());
-      loc.setGeometry(location.getGeometry());
+      loc.setGeometry(JtsGeometryUtil.toGeoJson(location.getGeometry()));
       locations.add(loc);
     });
 

@@ -57,6 +57,8 @@ import com.revealprecision.revealserver.persistence.repository.OrganizationRoleM
 import com.revealprecision.revealserver.persistence.repository.PlanAssignmentRepository;
 import com.revealprecision.revealserver.persistence.repository.PlanLocationsRepository;
 import com.revealprecision.revealserver.persistence.repository.UserRepository;
+import com.revealprecision.revealserver.props.SecurityProperties;
+import com.revealprecision.revealserver.util.UserUtils;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -95,6 +97,7 @@ public class InstanceService {
   private final InstanceUserRepository instanceUserRepository;
   private final InstanceLocationRepository instanceLocationRepository;
   private final InstanceLocationService instanceLocationService;
+  private final InstanceCustomLocationService instanceCustomLocationService;
   private final LocationHierarchyService locationHierarchyService;
   private final LocationRelationshipService locationRelationshipService;
   private final OrganizationRoleMappingRepository organizationRoleMappingRepository;
@@ -102,6 +105,8 @@ public class InstanceService {
   private final UserRepository userRepository;
   private final PlanLocationsRepository planLocationsRepository;
   private final PlanAssignmentRepository planAssignmentRepository;
+  private final OrganizationLocationRepository organizationLocationRepository;
+  private final SecurityProperties securityProperties;
 
   @Transactional
   public void create(InstanceRequest instanceRequest) {
@@ -556,8 +561,66 @@ public class InstanceService {
     return instanceUserRepository.getUserInstancesByUserIds(userIds);
   }
 
-  public List<GeoTreeResponse> getLocationsByUserId(UUID userId) {
-    return null;   // TODO: as user can be assigned to muliple isnatnce and each isnatnce can have multiple hierarchy
+  public LocationHierarchyResponse getUserLocationTreeByInstance(UUID instanceIdentifier) {
+    if (instanceIdentifier == null) {
+      instanceIdentifier = InstanceContext.get();
+    }
+    User currentUser = userService.getCurrentUser();
+
+    boolean isGlobalAdmin = securityProperties.getGlobalAdminSecurityGroups() != null
+        && securityProperties.getGlobalAdminSecurityGroups().stream().anyMatch(UserUtils::hasGroup);
+
+    KeycloakRole instanceAdmin = keycloakRoleCatalog.getInstanceAdminRole();
+
+    boolean isInstanceAdmin = instanceUserRepository.existsByUserAndInstanceRoleIdAndInstanceIdentifier(
+        currentUser, instanceAdmin.getId(), instanceIdentifier);
+
+    if (isGlobalAdmin || isInstanceAdmin) {
+      LocationHierarchyResponse cached = instanceLocationService.getInstanceHierarchyTreeResponse(
+          instanceIdentifier);
+      // The hierarchy tree is cached by reference (ehcache heap store), so attach custom
+      // locations to a copy; mutating the cached tree adds them again on every request.
+      List<GeoTreeResponse> hierarchyTree = copyGeoTree(cached.getGeoTree());
+      instanceCustomLocationService.attachCustomLocationsToTree(instanceIdentifier, hierarchyTree);
+      return LocationHierarchyResponse.builder().identifier(cached.getIdentifier())
+          .name(cached.getName())
+          .geoTree(hierarchyTree)
+          .nodeOrder(cached.getNodeOrder()).build();
+    } else {
+      List<UUID> userLocationsIds = organizationLocationRepository.findLocationIdentifiersByInstanceAndUser(
+          instanceIdentifier, currentUser.getIdentifier());
+
+      Instance instance = findById(instanceIdentifier);
+
+      LocationHierarchy instanceLocationHierarchy = instance.getLocationHierarchy();
+
+      List<GeoTreeResponse> hierarchyTree = locationRelationshipService.getFilteredGeoTreeByLocationIds(
+          instance.getLocationHierarchy(), userLocationsIds, null);
+      instanceCustomLocationService.attachCustomLocationsToTree(instanceIdentifier, hierarchyTree);
+
+      return LocationHierarchyResponse.builder().identifier(instanceLocationHierarchy.getIdentifier().toString())
+          .name(instanceLocationHierarchy.getName())
+          .geoTree(hierarchyTree)
+          .nodeOrder(instanceLocationHierarchy.getNodeOrder()).build();
+    }
+  }
+
+  private static List<GeoTreeResponse> copyGeoTree(List<GeoTreeResponse> tree) {
+    if (tree == null) {
+      return null;
+    }
+    return tree.stream()
+        .map(node -> GeoTreeResponse.builder()
+            .identifier(node.getIdentifier())
+            .type(node.getType())
+            .geometry(node.getGeometry())
+            .properties(node.getProperties())
+            .children(copyGeoTree(node.getChildren()))
+            .active(node.getActive())
+            .teams(node.getTeams())
+            .selected(node.getSelected())
+            .build())
+        .collect(Collectors.toCollection(ArrayList::new));
   }
 
   public List<IdentifierNameResponse> getDatasetsByUserId(UUID userId) {
