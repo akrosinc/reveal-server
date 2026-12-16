@@ -1,5 +1,6 @@
 package com.revealprecision.revealserver.api.v1.facade.factory;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.revealprecision.revealserver.api.v1.dto.request.EffectivePeriod;
 import com.revealprecision.revealserver.api.v1.facade.models.ActionFacade;
 import com.revealprecision.revealserver.api.v1.facade.models.JurisdictionFacade;
@@ -7,6 +8,7 @@ import com.revealprecision.revealserver.api.v1.facade.models.PlanFacade;
 import com.revealprecision.revealserver.api.v1.facade.models.UseContext;
 import com.revealprecision.revealserver.persistence.domain.LocationHierarchy;
 import com.revealprecision.revealserver.persistence.domain.Plan;
+import com.revealprecision.revealserver.persistence.domain.PlanConfigTemplate;
 import com.revealprecision.revealserver.persistence.domain.PlanTargetType;
 import java.util.ArrayList;
 import java.util.List;
@@ -63,6 +65,16 @@ public class PlanFacadeFactory {
         .hierarchyGeographicLevels(locationHierarchy.getNodeOrder())
         .instanceIdentifier(plan.getInstance() != null ? plan.getInstance().getIdentifier() : null)
         .instanceName(plan.getInstance() != null ? plan.getInstance().getName() : null)
+        .activityProgressConfig(activityProgressConfig(plan))
         .build();
+  }
+
+  private static JsonNode activityProgressConfig(Plan plan) {
+    PlanConfigTemplate template = plan.getPlanConfigTemplate();
+    if (template == null || template.getConfig() == null) {
+      return null;
+    }
+    JsonNode section = template.getConfig().get(PlanConfigTemplate.ACTIVITY_PROGRESS_CONFIG);
+    return section == null || section.isNull() ? null : section;
   }
 }

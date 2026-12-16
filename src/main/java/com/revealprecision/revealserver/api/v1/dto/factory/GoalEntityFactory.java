@@ -3,6 +3,7 @@ package com.revealprecision.revealserver.api.v1.dto.factory;
 import com.revealprecision.revealserver.api.v1.dto.request.GoalRequest;
 import com.revealprecision.revealserver.enums.EntityStatus;
 import com.revealprecision.revealserver.enums.PriorityEnum;
+import com.revealprecision.revealserver.persistence.domain.ActionTemplate;
 import com.revealprecision.revealserver.persistence.domain.Form;
 import com.revealprecision.revealserver.persistence.domain.Goal;
 import com.revealprecision.revealserver.persistence.domain.LookupEntityType;
@@ -18,7 +19,7 @@ import lombok.NoArgsConstructor;
 public class GoalEntityFactory {
 
   public static Goal toEntity(GoalRequest request, Plan plan, Map<UUID, Form> forms,
-      List<LookupEntityType> lookupEntityTypes) {
+      List<LookupEntityType> lookupEntityTypes, Map<UUID, ActionTemplate> actionTemplates) {
     Goal goal = Goal.builder()
         .description(request.getDescription())
         .priority(PriorityEnum.MEDIUM_PRIORITY)
@@ -28,7 +29,8 @@ public class GoalEntityFactory {
     if (request.getActions() != null) {
       var actions = request.getActions()
           .stream()
-          .map(actionRequest -> ActionEntityFactory.toEntity(actionRequest, goal, forms, lookupEntityTypes))
+          .map(actionRequest -> ActionEntityFactory.toEntity(actionRequest, goal, forms, lookupEntityTypes,
+              actionTemplates))
           .collect(Collectors.toSet());
       goal.setActions(actions);
     }

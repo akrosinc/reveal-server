@@ -68,7 +68,8 @@ public class ActivityProgressService {
           || !Objects.equals(entity.getTotal(), zeroIfNull(dto.getTotal()))
           || !Objects.equals(entity.getNotVisited(), zeroIfNull(dto.getNotVisited()))
           || !Objects.equals(entity.getInProgress(), zeroIfNull(dto.getInProgress()))
-          || !Objects.equals(entity.getComplete(), zeroIfNull(dto.getComplete()));
+          || !Objects.equals(entity.getComplete(), zeroIfNull(dto.getComplete()))
+          || !Objects.equals(entity.getStatusCounts(), dto.getStatusCounts());
 
       if (changed) {
         entity.setState(dto.getState());
@@ -76,6 +77,7 @@ public class ActivityProgressService {
         entity.setNotVisited(zeroIfNull(dto.getNotVisited()));
         entity.setInProgress(zeroIfNull(dto.getInProgress()));
         entity.setComplete(zeroIfNull(dto.getComplete()));
+        entity.setStatusCounts(dto.getStatusCounts());
         entity.setServerVersion(activityProgressRepository.nextServerVersion());
         entity.setModifiedDatetime(LocalDateTime.now());
         entity = activityProgressRepository.save(entity);

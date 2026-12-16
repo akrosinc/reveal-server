@@ -14,6 +14,7 @@ import com.revealprecision.revealserver.exceptions.NotFoundException;
 import com.revealprecision.revealserver.messaging.message.PlanUpdateMessage;
 import com.revealprecision.revealserver.messaging.message.PlanUpdateType;
 import com.revealprecision.revealserver.persistence.domain.Action;
+import com.revealprecision.revealserver.persistence.domain.ActionTemplate;
 import com.revealprecision.revealserver.persistence.domain.Condition;
 import com.revealprecision.revealserver.persistence.domain.Form;
 import com.revealprecision.revealserver.persistence.domain.GeographicLevel;
@@ -26,6 +27,7 @@ import com.revealprecision.revealserver.persistence.domain.LookupInterventionTyp
 import com.revealprecision.revealserver.persistence.domain.Plan;
 import com.revealprecision.revealserver.persistence.domain.Plan.Fields;
 import com.revealprecision.revealserver.persistence.domain.PlanTargetType;
+import com.revealprecision.revealserver.persistence.repository.ActionTemplateRepository;
 import com.revealprecision.revealserver.persistence.repository.PlanRepository;
 import com.revealprecision.revealserver.props.KafkaProperties;
 import com.revealprecision.revealserver.util.UserUtils;
@@ -36,6 +38,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -58,6 +62,7 @@ public class PlanService {
   private final PublisherService publisherService;
   private final KafkaProperties kafkaProperties;
   private final GeographicLevelService geographicLevelService;
+  private final ActionTemplateRepository actionTemplateRepository;
 
   public static boolean isNullOrEmpty(final Collection<?> c) {
     return c == null || c.isEmpty();
@@ -128,9 +133,30 @@ public class PlanService {
       });
     }
 
+    Set<UUID> actionTemplateIds = new HashSet<>();
+    if (!isNullOrEmpty(planRequest.getGoals())) {
+      planRequest.getGoals().forEach(goalRequest -> {
+        if (!isNullOrEmpty(goalRequest.getActions())) {
+          goalRequest.getActions().stream()
+              .filter(actionRequest -> Objects.nonNull(actionRequest.getActionTemplateIdentifier()))
+              .forEach(actionRequest -> actionTemplateIds.add(
+                  actionRequest.getActionTemplateIdentifier()));
+        }
+      });
+    }
+    Map<UUID, ActionTemplate> foundActionTemplates = actionTemplateIds.isEmpty() ? Map.of()
+        : actionTemplateRepository.findAllById(actionTemplateIds).stream()
+            .collect(Collectors.toMap(ActionTemplate::getIdentifier, Function.identity()));
+    if (foundActionTemplates.size() != actionTemplateIds.size()) {
+      Set<UUID> missing = new HashSet<>(actionTemplateIds);
+      missing.removeAll(foundActionTemplates.keySet());
+      throw new NotFoundException(Pair.of(ActionTemplate.Fields.identifier, missing),
+          ActionTemplate.class);
+    }
+
     Map<UUID, Form> foundForms = forms.isEmpty() ? Map.of() : formService.findByIdentifiers(forms);
     Plan plan = PlanEntityFactory.toEntity(planRequest, interventionType, locationHierarchy,
-        foundForms, allLookUpEntityTypes);
+        foundForms, allLookUpEntityTypes, foundActionTemplates);
 
     GeographicLevel geographicLevel;
 

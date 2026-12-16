@@ -2,6 +2,7 @@ package com.revealprecision.revealserver.api.v1.dto.factory;
 
 import com.revealprecision.revealserver.api.v1.dto.request.PlanRequest;
 import com.revealprecision.revealserver.enums.PlanStatusEnum;
+import com.revealprecision.revealserver.persistence.domain.ActionTemplate;
 import com.revealprecision.revealserver.persistence.domain.Form;
 import com.revealprecision.revealserver.persistence.domain.LocationHierarchy;
 import com.revealprecision.revealserver.persistence.domain.LookupEntityType;
@@ -20,7 +21,7 @@ public class PlanEntityFactory {
 
   public static Plan toEntity(PlanRequest planRequest, LookupInterventionType type,
       LocationHierarchy locationHierarchy, Map<UUID, Form> forms,
-      List<LookupEntityType> lookupEntityTypeList) {
+      List<LookupEntityType> lookupEntityTypeList, Map<UUID, ActionTemplate> actionTemplates) {
 
     Plan plan = Plan.builder()
         .name(planRequest.getName())
@@ -36,7 +37,8 @@ public class PlanEntityFactory {
     if (planRequest.getGoals() != null) {
       var goals = planRequest.getGoals()
           .stream()
-          .map(request -> GoalEntityFactory.toEntity(request, plan, forms, lookupEntityTypeList))
+          .map(request -> GoalEntityFactory.toEntity(request, plan, forms, lookupEntityTypeList,
+              actionTemplates))
           .collect(Collectors.toSet());
       plan.setGoals(goals);
     }

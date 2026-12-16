@@ -4,6 +4,7 @@ import com.revealprecision.revealserver.api.v1.dto.request.ActionRequest;
 import com.revealprecision.revealserver.enums.ActionTitleEnum;
 import com.revealprecision.revealserver.enums.EntityStatus;
 import com.revealprecision.revealserver.persistence.domain.Action;
+import com.revealprecision.revealserver.persistence.domain.ActionTemplate;
 import com.revealprecision.revealserver.persistence.domain.Form;
 import com.revealprecision.revealserver.persistence.domain.Goal;
 import com.revealprecision.revealserver.persistence.domain.LookupEntityType;
@@ -19,7 +20,7 @@ import org.apache.commons.collections4.MapUtils;
 public class ActionEntityFactory {
 
   public static Action toEntity(ActionRequest actionRequest, Goal goal, Map<UUID, Form> forms,
-      List<LookupEntityType> lookupEntityTypes) {
+      List<LookupEntityType> lookupEntityTypes, Map<UUID, ActionTemplate> actionTemplates) {
 
     Action action = Action.builder()
         .title(actionRequest.getTitle())
@@ -31,6 +32,9 @@ public class ActionEntityFactory {
         .build();
     if (MapUtils.isNotEmpty(forms)) {
       action.setForm(forms.get(actionRequest.getFormIdentifier()));
+    }
+    if (MapUtils.isNotEmpty(actionTemplates) && actionRequest.getActionTemplateIdentifier() != null) {
+      action.setActionTemplate(actionTemplates.get(actionRequest.getActionTemplateIdentifier()));
     }
     action.setEntityStatus(EntityStatus.ACTIVE);
     lookupEntityTypes.stream()

@@ -29,6 +29,7 @@ import org.hibernate.annotations.GeneratorType;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.Where;
 import org.hibernate.envers.Audited;
+import org.hibernate.envers.RelationTargetAuditMode;
 
 @Entity
 @Audited
@@ -57,6 +58,12 @@ public class Plan extends AbstractAuditableEntity {
     @ManyToOne
     @JoinColumn(name = "hierarchy_identifier")
     private LocationHierarchy locationHierarchy;
+
+    /** Optional. A plan without a template uses the clients' built-in defaults. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "plan_config_template_identifier")
+    @Audited(targetAuditMode = RelationTargetAuditMode.NOT_AUDITED)
+    private PlanConfigTemplate planConfigTemplate;
 
     @OneToMany(mappedBy = "plan", cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
     private Set<PlanLocations> planLocations;

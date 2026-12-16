@@ -2,6 +2,7 @@ package com.revealprecision.revealserver.api.v1.facade.models;
 
 import com.revealprecision.revealserver.enums.ActivityProgressStateEnum;
 import com.revealprecision.revealserver.persistence.domain.ActivityProgress;
+import java.util.Map;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -28,6 +29,7 @@ public class ActivityProgressDto {
   private Integer notVisited;
   private Integer inProgress;
   private Integer complete;
+  private Map<String, Integer> statusCounts;
   private Long serverVersion;
 
   public static ActivityProgressDto from(ActivityProgress entity) {
@@ -40,6 +42,7 @@ public class ActivityProgressDto {
         .notVisited(entity.getNotVisited())
         .inProgress(entity.getInProgress())
         .complete(entity.getComplete())
+        .statusCounts(entity.getStatusCounts())
         .serverVersion(entity.getServerVersion())
         .build();
   }

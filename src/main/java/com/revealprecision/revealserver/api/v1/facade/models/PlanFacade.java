@@ -1,6 +1,7 @@
 package com.revealprecision.revealserver.api.v1.facade.models;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.revealprecision.revealserver.api.v1.dto.request.EffectivePeriod;
 import com.revealprecision.revealserver.enums.PlanStatusEnum;
 import java.time.LocalDate;
@@ -38,4 +39,6 @@ public class PlanFacade {
   private List<String> hierarchyGeographicLevels;
   private UUID instanceIdentifier;
   private String instanceName;
+  /** From the linked plan config template; omitted when the plan has no template or section. */
+  private JsonNode activityProgressConfig;
 }
