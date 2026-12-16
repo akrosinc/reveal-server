@@ -13,7 +13,11 @@ import com.revealprecision.revealserver.persistence.domain.Organization;
 import com.revealprecision.revealserver.persistence.domain.Plan;
 import com.revealprecision.revealserver.persistence.domain.User;
 import java.util.AbstractMap.SimpleEntry;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -91,7 +95,8 @@ public class LoginResponseFactory {
 
   public static LoginResponse fromEntities2(User user, Organization organization,
       Map<Plan, Set<Location>> assignedLocationsPerPlan, Set<Location> assignedLocations,
-      Map<Plan, List<LocationRelationship>> locationRelationshipMap) {
+      Map<Plan, List<LocationRelationship>> locationRelationshipMap,
+      Map<Plan, List<LocationRelationship>> ancestorRelationshipMap) {
     UserFacadeResponse userFacadeResponse = UserFacadeResponseFactory.fromEntity(user);
 
     Map<UUID, Set<UUID>> assignedLocationIdPerPlanId = assignedLocationsPerPlan.entrySet().stream()
@@ -148,7 +153,26 @@ public class LoginResponseFactory {
                           .collect(
                               Collectors.toSet())))
           .collect(
-              Collectors.toList());
+              Collectors.toCollection(ArrayList::new));
+
+      // Ancestors of the assigned locations: tree nodes only (path from the root to the
+      // assignment), tagged with every plan whose assignment brought them in.
+      Set<UUID> assignedIds = assignedLocations.stream().map(Location::getIdentifier)
+          .collect(Collectors.toSet());
+      Map<UUID, Set<Plan>> plansPerAncestor = new HashMap<>();
+      Map<UUID, LocationRelationship> relationshipPerAncestor = new LinkedHashMap<>();
+      if (ancestorRelationshipMap != null) {
+        ancestorRelationshipMap.forEach((plan, relationships) -> relationships.stream()
+            .filter(lr -> !assignedIds.contains(lr.getLocation().getIdentifier()))
+            .forEach(lr -> {
+              UUID id = lr.getLocation().getIdentifier();
+              relationshipPerAncestor.putIfAbsent(id, lr);
+              plansPerAncestor.computeIfAbsent(id, k -> new HashSet<>()).add(plan);
+            }));
+      }
+      relationshipPerAncestor.forEach((id, lr) -> locationFacades.add(
+          LocationFacadeResponseFactory.fromLocationEntityAndLocationRelationship2(
+              lr.getLocation(), List.of(lr), plansPerAncestor.get(id))));
 
       locationTree = new LocationTree();
       locationTree.buildTreeFromList(locationFacades);

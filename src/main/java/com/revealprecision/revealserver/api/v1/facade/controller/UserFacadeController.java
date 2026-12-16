@@ -14,11 +14,13 @@ import com.revealprecision.revealserver.service.LocationRelationshipService;
 import com.revealprecision.revealserver.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import java.util.AbstractMap.SimpleEntry;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -74,8 +76,29 @@ public class UserFacadeController {
                 Collectors.toList()))
     )).collect(Collectors.toMap(Entry::getKey,Entry::getValue));
 
+    // Ancestors of the assigned locations (from each plan's own hierarchy), so the device's
+    // location tree has the path from the root down to the assignment. Without them, an
+    // assignment below the drawer levels (e.g. a site under a catchment) gives a tree with no
+    // selectable node. Used for the tree only; jurisdictions stay the assigned locations.
+    Map<Plan, List<LocationRelationship>> ancestorRelationshipMap = locationRelationshipMap
+        .entrySet().stream().map(entry -> {
+          Set<UUID> assignedIds = entry.getValue().stream()
+              .map(lr -> lr.getLocation().getIdentifier()).collect(Collectors.toSet());
+          List<UUID> ancestorIds = entry.getValue().stream()
+              .filter(lr -> lr.getAncestry() != null)
+              .flatMap(lr -> lr.getAncestry().stream())
+              .filter(id -> !assignedIds.contains(id))
+              .distinct().collect(Collectors.toList());
+          List<LocationRelationship> ancestorRelationships = ancestorIds.isEmpty()
+              ? new ArrayList<>()
+              : locationRelationshipService.getLocationRelationshipsForLocations(
+                  entry.getKey().getLocationHierarchy().getIdentifier(), ancestorIds);
+          return new SimpleEntry<>(entry.getKey(), ancestorRelationships);
+        }).collect(Collectors.toMap(Entry::getKey, Entry::getValue));
+
     LoginResponse loginResponse = LoginResponseFactory
-        .fromEntities2(user, organization, assignedLocationsPerPlan, assignedLocations, locationRelationshipMap);
+        .fromEntities2(user, organization, assignedLocationsPerPlan, assignedLocations,
+            locationRelationshipMap, ancestorRelationshipMap);
     return ResponseEntity.status(HttpStatus.OK).body(loginResponse);
   }
 
