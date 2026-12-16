@@ -16,6 +16,7 @@ import java.util.AbstractMap.SimpleEntry;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -163,13 +164,24 @@ public class LoginResponseFactory {
         teamMember.getTeam().setLocation(
             TeamLocationResponseFactory.fromEntity(defaultLocationFromPlanAssignment.get()));
       } else {
-        Location defaultLocation = locationRelationships.stream()
+        // Preferred: an assigned location with no parent. When every assigned location has a
+        // parent (e.g. a site assigned under a catchment), use the parent of the first one,
+        // and as a last resort the first assigned location itself.
+        Optional<Location> rootFromRelationships = locationRelationships.stream()
             .filter(locationRelationship -> locationRelationship.getParentLocation() == null)
-            .map(LocationRelationship::getLocation).findFirst().get();
-        log.info("using default location for team from relationship {} is {}",
-            teamMember.getTeam().getTeamName(), defaultLocation.getName());
+            .map(LocationRelationship::getLocation).findFirst();
+        Optional<Location> parentFromRelationships = locationRelationships.stream()
+            .map(LocationRelationship::getParentLocation).filter(Objects::nonNull).findFirst();
+        Location defaultLocation = rootFromRelationships
+            .or(() -> parentFromRelationships)
+            .or(() -> assignedLocations.stream().findFirst())
+            .orElse(null);
+        if (defaultLocation != null) {
+          log.info("using default location for team from relationship {} is {}",
+              teamMember.getTeam().getTeamName(), defaultLocation.getName());
 
-        teamMember.getTeam().setLocation(TeamLocationResponseFactory.fromEntity(defaultLocation));
+          teamMember.getTeam().setLocation(TeamLocationResponseFactory.fromEntity(defaultLocation));
+        }
       }
     }
 
