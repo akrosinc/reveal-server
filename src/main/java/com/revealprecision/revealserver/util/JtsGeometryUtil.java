@@ -16,8 +16,14 @@ public final class JtsGeometryUtil {
 
   public static final int SRID_WGS84 = 4326;
 
+  // jackson-datatype-jts rounds coordinates to 8 decimal places by default. That merges vertices
+  // that differ further down (e.g. sliver rings in the admin0 file), which Elasticsearch then
+  // rejects ("Cannot determine orientation"). 17 keeps the full double precision.
+  public static final int COORDINATE_DECIMAL_PLACES = 17;
+
   private static final ObjectMapper MAPPER = new ObjectMapper()
-      .registerModule(new JtsModule(new GeometryFactory(new PrecisionModel(), SRID_WGS84)))
+      .registerModule(new JtsModule(new GeometryFactory(new PrecisionModel(), SRID_WGS84),
+          COORDINATE_DECIMAL_PLACES))
       .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
 
   private JtsGeometryUtil() {

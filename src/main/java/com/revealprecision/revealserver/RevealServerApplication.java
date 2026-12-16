@@ -3,6 +3,7 @@ package com.revealprecision.revealserver;
 import com.cosium.spring.data.jpa.entity.graph.repository.support.EntityGraphJpaRepositoryFactoryBean;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import com.revealprecision.revealserver.util.JtsGeometryUtil;
 import org.n52.jackson.datatype.jts.JtsModule;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -54,9 +55,9 @@ public class RevealServerApplication {
     return processor;
   }
 
-  @Bean
+  @Bean // full coordinate precision in API JSON (the default rounds to 8 decimal places)
   public JtsModule jtsModule() {
-    return new JtsModule();
+    return new JtsModule(JtsGeometryUtil.COORDINATE_DECIMAL_PLACES);
   }
 
 
