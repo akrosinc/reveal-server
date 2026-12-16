@@ -50,6 +50,9 @@ public class PhysicalLocationResponseFactory {
       if (locationProperty != null && locationProperty.getStructureNumber() != null) {
         locationPropertyFacade.setStructureNumber(locationProperty.getStructureNumber());
       }
+      if (locationProperty != null && locationProperty.getLocationSubtype() != null) {
+        locationPropertyFacade.setLocationSubtype(locationProperty.getLocationSubtype());
+      }
     } catch (JsonProcessingException e) {
       log.error("Cannot create location properties obj from string {}",
           locationWithParentProjection.getIdentifier(), e);

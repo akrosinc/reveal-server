@@ -44,6 +44,11 @@ public class LocationPropertyFacade implements Serializable {
 
   private String structureNumber;
 
+  // Site type of instance sites and site points (OUTREACH, STATIC, H2R, MOBILE, SCHOOL, HPV);
+  // the device picks the site point map symbol from it. Absent for other locations.
+  @JsonInclude(Include.NON_NULL)
+  private String locationSubtype;
+
   private transient Map<String, String> customProperties;
 
 }
