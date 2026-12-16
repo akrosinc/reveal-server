@@ -100,10 +100,17 @@ public interface LocationRelationshipRepository extends JpaRepository<LocationRe
      * Only relationships of the plan's own hierarchy count, and the parent returned is the parent
      * in that hierarchy. No plan target level and no client-supplied hierarchy are involved.
      * Descendants come from the GIN-indexed ancestry array, so there is no recursive walk.
+     * Instance scoping: a location is returned when it is shared (instance_identifier is null) or
+     * owned by the instance of the plan that brought it into scope (sites and site points drawn
+     * for that instance). Locations owned by another instance are never returned, even when they
+     * sit under the same parent in the same hierarchy.
+     * Geometry is a PostGIS column: type and GeoJSON are derived with ST_GeometryType and
+     * ST_AsGeoJSON, the same way as the other location sync queries.
      */
     @Query(value = "WITH scope AS ( "
         + "  SELECT pl.location_identifier AS location_identifier, "
-        + "    p.hierarchy_identifier AS hierarchy_identifier "
+        + "    p.hierarchy_identifier AS hierarchy_identifier, "
+        + "    p.instance_identifier AS instance_identifier "
         + "  FROM plan_assignment pa "
         + "  JOIN plan_locations pl ON pl.identifier = pa.plan_locations_identifier "
         + "  JOIN plan p ON p.identifier = pl.plan_identifier "
@@ -112,14 +119,14 @@ public interface LocationRelationshipRepository extends JpaRepository<LocationRe
         + "    AND pl.entity_status = 'ACTIVE' "
         + "    AND p.status = 'ACTIVE' AND p.entity_status = 'ACTIVE' "
         + "), scope_locations AS ( "
-        + "  SELECT s.hierarchy_identifier, s.location_identifier FROM scope s "
+        + "  SELECT s.hierarchy_identifier, s.instance_identifier, s.location_identifier FROM scope s "
         + "  UNION "
-        + "  SELECT s.hierarchy_identifier, lr.location_identifier FROM scope s "
+        + "  SELECT s.hierarchy_identifier, s.instance_identifier, lr.location_identifier FROM scope s "
         + "  JOIN location_relationship lr ON lr.ancestry @> ARRAY[s.location_identifier] "
         + "    AND lr.location_hierarchy_identifier = s.hierarchy_identifier "
         + "  WHERE lr.entity_status = 'ACTIVE' "
         + "  UNION "
-        + "  SELECT s.hierarchy_identifier, unnest(lr.ancestry) FROM scope s "
+        + "  SELECT s.hierarchy_identifier, s.instance_identifier, unnest(lr.ancestry) FROM scope s "
         + "  JOIN location_relationship lr ON lr.location_identifier = s.location_identifier "
         + "    AND lr.location_hierarchy_identifier = s.hierarchy_identifier "
         + "  WHERE lr.entity_status = 'ACTIVE' "
@@ -127,8 +134,8 @@ public interface LocationRelationshipRepository extends JpaRepository<LocationRe
         + "  SELECT DISTINCT ON (l.identifier) "
         + "    CAST(l.identifier as varchar) as identifier, "
         + "    l.name as name, "
-        + "    l.geometry->>'type' as type, "
-        + "    CAST(l.geometry as varchar) as geometry, "
+        + "    replace(ST_GeometryType(l.geometry), 'ST_', '') as type, "
+        + "    ST_AsGeoJSON(l.geometry, 15) as geometry, "
         + "    l.status as status, "
         + "    CAST(l.external_id as varchar) as externalId, "
         + "    gl.name as geographicLevelName, "
@@ -144,6 +151,7 @@ public interface LocationRelationshipRepository extends JpaRepository<LocationRe
         + "    AND lr.location_hierarchy_identifier = sl.hierarchy_identifier "
         + "    AND lr.entity_status = 'ACTIVE' "
         + "  WHERE l.entity_status = 'ACTIVE' AND l.server_version >= :serverVersion "
+        + "    AND (l.instance_identifier IS NULL OR l.instance_identifier = sl.instance_identifier) "
         + "  ORDER BY l.identifier "
         + ") "
         + "SELECT * FROM rows ORDER BY serverVersion", nativeQuery = true)

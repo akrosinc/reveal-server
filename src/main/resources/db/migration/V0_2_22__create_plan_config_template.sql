@@ -1,3 +1,6 @@
+-- Renumbered from V0_2_14 to V0_2_22 when merging vaccine_microplanning (upstream took V0_2_6 to V0_2_13).
+-- Idempotent: safe to re-run on a database that already applied it under the old number.
+
 -- Plan config template: reusable, general purpose configuration that plans can link to.
 -- `config` is a jsonb object keyed by config section, e.g. {"activity_progress_config": {...}}.
 -- The link from a plan is optional (NULL = no template, clients use their built-in defaults).

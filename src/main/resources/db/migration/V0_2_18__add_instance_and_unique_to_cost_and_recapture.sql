@@ -1,3 +1,6 @@
+-- Renumbered from V0_2_10 to V0_2_18 when merging vaccine_microplanning (upstream took V0_2_6 to V0_2_13).
+-- Idempotent: safe to re-run on a database that already applied it under the old number.
+
 -- Add instance to cost_by_location and prevent duplicate cost/recapture rows per instance+location+action
 
 ALTER TABLE IF EXISTS cost_by_location

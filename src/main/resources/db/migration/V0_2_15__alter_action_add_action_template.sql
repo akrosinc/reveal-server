@@ -1,3 +1,6 @@
+-- Renumbered from V0_2_7 to V0_2_15 when merging vaccine_microplanning (upstream took V0_2_6 to V0_2_13).
+-- Idempotent: safe to re-run on a database that already applied it under the old number.
+
 ALTER TABLE IF EXISTS "action"
     ADD COLUMN IF NOT EXISTS action_template_identifier uuid;
 

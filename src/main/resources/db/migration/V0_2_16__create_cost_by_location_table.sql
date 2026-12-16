@@ -1,3 +1,6 @@
+-- Renumbered from V0_2_8 to V0_2_16 when merging vaccine_microplanning (upstream took V0_2_6 to V0_2_13).
+-- Idempotent: safe to re-run on a database that already applied it under the old number.
+
 CREATE TABLE IF NOT EXISTS cost_by_location
 (
     identifier          UUID  NOT NULL,

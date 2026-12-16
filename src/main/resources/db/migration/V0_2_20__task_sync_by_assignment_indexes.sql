@@ -1,3 +1,6 @@
+-- Renumbered from V0_2_12 to V0_2_20 when merging vaccine_microplanning (upstream took V0_2_6 to V0_2_13).
+-- Idempotent: safe to re-run on a database that already applied it under the old number.
+
 -- Supports task sync driven by plan_assignment (selected locations + all descendants).
 -- Descendants are resolved through the materialised ancestry path on location_relationship.
 
