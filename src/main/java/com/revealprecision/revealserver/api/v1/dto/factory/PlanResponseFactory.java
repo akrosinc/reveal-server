@@ -1,10 +1,12 @@
 package com.revealprecision.revealserver.api.v1.dto.factory;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.revealprecision.revealserver.api.v1.dto.request.EffectivePeriod;
 import com.revealprecision.revealserver.api.v1.dto.response.LocationHierarchyResponse;
 import com.revealprecision.revealserver.api.v1.dto.response.PlanResponse;
 import com.revealprecision.revealserver.enums.SummaryEnum;
 import com.revealprecision.revealserver.persistence.domain.Plan;
+import com.revealprecision.revealserver.persistence.domain.PlanConfigTemplate;
 import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
@@ -38,7 +40,17 @@ public class PlanResponseFactory {
         .goals(goals)
         .planTargetType(plan.getPlanTargetType().getGeographicLevel().getName())
         .date(plan.getDate())
+        .activityLevelConfig(activityLevelConfig(plan))
         .build();
+  }
+
+  private static JsonNode activityLevelConfig(Plan plan) {
+    PlanConfigTemplate template = plan.getPlanConfigTemplate();
+    if (template == null || template.getConfig() == null) {
+      return null;
+    }
+    JsonNode section = template.getConfig().get(PlanConfigTemplate.ACTIVITY_LEVEL_CONFIG);
+    return section == null || section.isNull() ? null : section;
   }
 
   public static PlanResponse fromEntitySummary(Plan plan) {

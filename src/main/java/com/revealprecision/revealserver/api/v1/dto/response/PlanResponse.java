@@ -1,6 +1,7 @@
 package com.revealprecision.revealserver.api.v1.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.revealprecision.revealserver.api.v1.dto.request.EffectivePeriod;
 import com.revealprecision.revealserver.enums.PlanStatusEnum;
 import java.time.LocalDate;
@@ -30,6 +31,8 @@ public class PlanResponse {
   private LookupInterventionTypeResponse interventionType;
   private Set<GoalResponse> goals;
   private String planTargetType;
+  /** From the linked plan config template; omitted when the plan has no template or section. */
+  private JsonNode activityLevelConfig;
 
 
 }

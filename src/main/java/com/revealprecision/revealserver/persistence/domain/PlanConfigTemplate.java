@@ -35,6 +35,14 @@ public class PlanConfigTemplate {
 
   public static final String ACTIVITY_PROGRESS_CONFIG = "activity_progress_config";
 
+  /**
+   * Levels where each action can be added as an activity in campaign planning. A JSON object keyed by
+   * the full action title (an {@code ActionTitleEnum} value, e.g. {@code S3 — Linking immunisation
+   * services}); the value is the list of geographic level names, {@code "*"} meaning any level, e.g.
+   * {@code {"S3 — Linking immunisation services": ["site"]}}.
+   */
+  public static final String ACTIVITY_LEVEL_CONFIG = "activity_level_config";
+
   @Id
   @GeneratedValue
   private UUID identifier;
