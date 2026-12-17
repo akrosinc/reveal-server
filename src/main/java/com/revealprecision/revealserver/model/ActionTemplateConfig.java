@@ -28,6 +28,13 @@ public class ActionTemplateConfig implements Serializable {
   /** Dynamic formula and variable definitions, e.g. {@code a * b * c}. */
   private CostContainer costContainer;
 
+  /**
+   * Name of the entity tag (e.g. {@code s3_activity_cost}) that receives the calculated cost of
+   * an action using this template, through the instance custom location entity-tag-counts endpoint.
+   * The tag itself is seeded by a Flyway migration; the template only links it to the activity.
+   */
+  private String costTag;
+
   private TaskGenerationRecurrence recurrence;
 
   public enum TaskGenerationRecurrence {
