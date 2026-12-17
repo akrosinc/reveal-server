@@ -35,6 +35,19 @@ public class ActionTemplateConfig implements Serializable {
    */
   private String costTag;
 
+  /**
+   * Name of the entity tag (e.g. {@code s3_activity_count}) that receives the number of activities
+   * captured for an action using this template. Seeded by a Flyway migration like {@link #costTag}.
+   */
+  private String countTag;
+
+  /**
+   * Name of the entity tag (e.g. {@code s3_activity_recurrence_count}) that receives the number
+   * captured for a recurring action using this template (one with a {@link #recurrence}). Seeded by
+   * a Flyway migration like {@link #costTag}.
+   */
+  private String recurrenceCountTag;
+
   private TaskGenerationRecurrence recurrence;
 
   public enum TaskGenerationRecurrence {
