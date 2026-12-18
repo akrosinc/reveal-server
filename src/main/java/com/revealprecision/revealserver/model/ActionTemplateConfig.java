@@ -62,18 +62,17 @@ public class ActionTemplateConfig implements Serializable {
   private Boolean scheduleGeneration;
 
   /**
-   * True forbids creating tasks of this action on the device, whatever the group's device
-   * permissions say. Null or false: allowed when the group has the CREATE_TASK permission for the
-   * action.
+   * True lets a group be given the CREATE_TASK device permission for this action, so its tasks can
+   * be created on the device. Null or false (and an action without a template): not allowed.
    */
-  private Boolean blockDeviceCreation;
+  private Boolean allowDeviceCreation;
 
   public boolean generatesOnSchedule() {
     return scheduleGeneration == null || scheduleGeneration;
   }
 
-  public boolean blocksDeviceCreation() {
-    return blockDeviceCreation != null && blockDeviceCreation;
+  public boolean allowsDeviceCreation() {
+    return allowDeviceCreation != null && allowDeviceCreation;
   }
 
   public enum TaskGenerationRecurrence {

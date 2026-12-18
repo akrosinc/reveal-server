@@ -80,7 +80,17 @@ public class GroupManagementController {
 
 
   @Operation(
-      summary = "Get all group roles",
+      summary = "Get the actions a team can get device permissions for",
+      description = "Actions of the plans of the current instance, each with whether its template "
+          + "forbids creating tasks on the device (the web leaves those out)",
+      tags = {"GroupManagement"})
+  @GetMapping("/device-permission/actions")
+  public ResponseEntity<List<com.revealprecision.revealserver.api.v1.dto.response.DevicePermissionActionResponse>> getDevicePermissionActions() {
+    return ResponseEntity.status(HttpStatus.OK)
+        .body(groupManagementService.getDevicePermissionActions());
+  }
+
+  @Operation(summary = "Get group roles",
       description = "Get all available group roles",
       tags = {"GroupManagement"})
   @GetMapping("/roles/list")

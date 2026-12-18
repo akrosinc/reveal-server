@@ -85,6 +85,11 @@ public class GroupManagementService {
   private final ComplexTagAccGrantsOrganizationRepository complexTagAccGrantsOrganizationRepository;
   private final DevicePermissionService devicePermissionService;
 
+  /** Actions offered for device permissions: the actions of the current instance's plans. */
+  public List<com.revealprecision.revealserver.api.v1.dto.response.DevicePermissionActionResponse> getDevicePermissionActions() {
+    return devicePermissionService.getActionsForInstance(InstanceContext.get());
+  }
+
   public List<IdentifierNameResponse> getGroupRoles() {
     return keycloakRoleCatalog.listOrganizationRoles().stream()
         .map(role -> IdentifierNameResponse.builder()

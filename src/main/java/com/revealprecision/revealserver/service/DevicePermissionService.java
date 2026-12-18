@@ -1,6 +1,7 @@
 package com.revealprecision.revealserver.service;
 
 import com.revealprecision.revealserver.api.v1.dto.request.DevicePermissionDto;
+import com.revealprecision.revealserver.api.v1.dto.response.DevicePermissionActionResponse;
 import com.revealprecision.revealserver.enums.ActionTitleEnum;
 import com.revealprecision.revealserver.enums.DevicePermissionEnum;
 import com.revealprecision.revealserver.model.ActionTemplateConfig;
@@ -71,21 +72,29 @@ public class DevicePermissionService {
     permissionRepository.replace(organizationIdentifier, validate(permissions));
   }
 
+  /** The actions of the instance's plans, each with its allowDeviceCreation flag. */
+  public List<DevicePermissionActionResponse> getActionsForInstance(UUID instanceIdentifier) {
+    return permissionRepository.findActionTitlesForInstance(instanceIdentifier).entrySet().stream()
+        .map(entry -> DevicePermissionActionResponse.builder().title(entry.getKey())
+            .allowDeviceCreation(entry.getValue()).build())
+        .collect(Collectors.toList());
+  }
+
   /** The stored permissions of one group (what the group screen shows). */
   public List<DevicePermissionDto> get(UUID organizationIdentifier) {
     return toDtos(permissionRepository.findPermissionActions(List.of(organizationIdentifier)));
   }
 
   /**
-   * Permissions for the device: the union over the user's groups, with the actions whose template
-   * forbids device creation left out of CREATE_TASK.
+   * Permissions for the device: the union over the user's groups, keeping in CREATE_TASK only the
+   * actions whose template allows device creation (allowDeviceCreation).
    */
   public List<DevicePermissionDto> forDevice(Collection<UUID> organizationIdentifiers) {
     Map<String, Set<String>> permissions = permissionRepository
         .findPermissionActions(organizationIdentifiers);
     Set<String> createTask = permissions.get(DevicePermissionEnum.CREATE_TASK.name());
     if (createTask != null) {
-      createTask.removeAll(permissionRepository.findBlockedTitles(organizationIdentifiers,
+      createTask.retainAll(permissionRepository.findAllowedTitles(organizationIdentifiers,
           createTask));
       if (createTask.isEmpty()) {
         permissions.remove(DevicePermissionEnum.CREATE_TASK.name());
@@ -108,7 +117,7 @@ public class DevicePermissionService {
 
     ActionTemplateConfig config = action.getActionTemplate() == null ? null
         : action.getActionTemplate().getActionTemplateConfig();
-    if (config != null && config.blocksDeviceCreation()) {
+    if (config == null || !config.allowsDeviceCreation()) {
       throw new IllegalStateException(
           "Tasks of action '" + title + "' cannot be created on the device");
     }
