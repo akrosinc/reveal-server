@@ -19,6 +19,7 @@ import com.revealprecision.revealserver.persistence.projection.LocationChildrenC
 import com.revealprecision.revealserver.persistence.projection.PlanLocationDetails;
 import com.revealprecision.revealserver.persistence.projection.PlanLocationsAssigned;
 import com.revealprecision.revealserver.persistence.repository.LocationRepository;
+import com.revealprecision.revealserver.persistence.repository.PlanAssignmentActionRepository;
 import com.revealprecision.revealserver.persistence.repository.PlanAssignmentRepository;
 import com.revealprecision.revealserver.persistence.repository.PlanLocationsRepository;
 import com.revealprecision.revealserver.props.KafkaProperties;
@@ -54,6 +55,7 @@ public class PlanLocationsService {
   private final OrganizationService organizationService;
   private final LocationRelationshipService locationRelationshipService;
   private final LocationRepository locationRepository;
+  private final PlanAssignmentActionRepository planAssignmentActionRepository;
 
   @Autowired
   public PlanLocationsService(PlanLocationsRepository planLocationsRepository,
@@ -65,7 +67,8 @@ public class PlanLocationsService {
       OrganizationService organizationService,
       PlanAssignmentRepository planAssignmentRepository,
       LocationRelationshipService locationRelationshipService,
-      LocationRepository locationRepository){
+      LocationRepository locationRepository,
+      PlanAssignmentActionRepository planAssignmentActionRepository){
     this.planLocationsRepository = planLocationsRepository;
     this.planService = planService;
     this.locationService = locationService;
@@ -77,6 +80,7 @@ public class PlanLocationsService {
     this.planAssignmentRepository = planAssignmentRepository;
     this.locationRelationshipService = locationRelationshipService;
     this.locationRepository = locationRepository;
+    this.planAssignmentActionRepository = planAssignmentActionRepository;
   }
 
 
@@ -362,6 +366,9 @@ public class PlanLocationsService {
       return;
     }
 
+    validateLocationActions(plan, request);
+    ensurePlanLocations(plan, request.getLocationIdentifiers());
+
     List<UUID> locationsWithChildren = planLocationsRepository.getChildrenAssignedLocations(
         planIdentifier, request.getLocationIdentifiers(),
         plan.getLocationHierarchy().getIdentifier());
@@ -396,6 +403,90 @@ public class PlanLocationsService {
     if (!toBeRemoved.isEmpty()) {
       planAssignmentRepository.deleteAllByPlanIdentifierAndLocationIdentifiers(toBeRemoved,
           planIdentifier);
+    }
+
+    saveLocationActions(planIdentifier, organization, request);
+  }
+
+  /**
+   * A team can be assigned on any level, also where the location is not yet part of the plan (an
+   * instance plan holds only its sites). Adds the plan location for each requested location that
+   * has none, for that location only and not its descendants, and tells the streams application
+   * like {@link #assignLocation} does.
+   */
+  private void ensurePlanLocations(Plan plan, Set<UUID> requestedLocations) {
+    Set<UUID> existing = planLocationsRepository.getPlanLocationsByPlanIdAndLocationIdentifiers(
+            plan.getIdentifier(), new ArrayList<>(requestedLocations)).stream()
+        .map(planLocations -> planLocations.getLocation().getIdentifier())
+        .collect(Collectors.toSet());
+    List<UUID> missing = requestedLocations.stream().filter(location -> !existing.contains(location))
+        .collect(Collectors.toList());
+    if (missing.isEmpty()) {
+      return;
+    }
+    planLocationsRepository.saveAll(missing.stream()
+        .map(location -> new PlanLocations(plan, location))
+        .collect(Collectors.toList()));
+
+    PlanLocationAssignMessage planLocationAssignMessage = new PlanLocationAssignMessage();
+    planLocationAssignMessage.setPlanIdentifier(plan.getIdentifier());
+    planLocationAssignMessage.setLocationsAdded(
+        missing.stream().map(UUID::toString).collect(Collectors.toList()));
+    planLocationAssignMessage.setOwnerId(UserUtils.getCurrentPrincipleName());
+    planLocationAssignMessage.setLocationsRemoved(new ArrayList<>());
+    publisherService.send(kafkaProperties.getTopicMap().get(KafkaConstants.PLAN_LOCATION_ASSIGNED),
+        planLocationAssignMessage);
+    log.info("sent plan location for team assignment");
+  }
+
+  /** Rejects an action list that is empty, for a location not in the request, or with actions outside the plan. */
+  private void validateLocationActions(Plan plan, AssignLocationsToTeamRequest request) {
+    Map<UUID, Set<UUID>> locationActions = request.getLocationActions();
+    if (locationActions == null || locationActions.isEmpty()) {
+      return;
+    }
+    Set<UUID> planActions = plan.getGoals() == null ? Collections.emptySet()
+        : plan.getGoals().stream()
+            .filter(goal -> goal.getActions() != null)
+            .flatMap(goal -> goal.getActions().stream())
+            .map(action -> action.getIdentifier())
+            .collect(Collectors.toSet());
+    locationActions.forEach((location, actions) -> {
+      if (!request.getLocationIdentifiers().contains(location)) {
+        throw new IllegalArgumentException(
+            "locationActions has a location that is not in locationIdentifiers: " + location);
+      }
+      if (actions == null || actions.isEmpty()) {
+        throw new IllegalArgumentException("locationActions needs at least one action for " + location);
+      }
+      if (!planActions.containsAll(actions)) {
+        throw new IllegalArgumentException("locationActions has an action that is not in the plan");
+      }
+    });
+  }
+
+  /**
+   * Stores the action list on the team's selected assignment of each location named in
+   * locationActions. A location without a list keeps what it has (no list means all actions).
+   * Also marks the team's assignments on the requested locations as selected, as an assignment
+   * made earlier only as part of a parent or child stays unselected otherwise.
+   */
+  private void saveLocationActions(UUID planIdentifier, Organization organization,
+      AssignLocationsToTeamRequest request) {
+    planAssignmentRepository.flush();
+    List<Object[]> assignments = planAssignmentActionRepository.selectAndFindAssignments(
+        planIdentifier, organization.getIdentifier(), request.getLocationIdentifiers());
+    Map<UUID, Set<UUID>> locationActions = request.getLocationActions();
+    if (locationActions == null || locationActions.isEmpty()) {
+      return;
+    }
+    for (Object[] row : assignments) {
+      UUID assignmentIdentifier = UUID.fromString(row[0].toString());
+      UUID locationIdentifier = UUID.fromString(row[1].toString());
+      Set<UUID> actions = locationActions.get(locationIdentifier);
+      if (actions != null) {
+        planAssignmentActionRepository.saveActions(assignmentIdentifier, actions);
+      }
     }
   }
 
