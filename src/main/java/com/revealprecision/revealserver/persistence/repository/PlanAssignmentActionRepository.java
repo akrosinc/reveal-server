@@ -36,6 +36,39 @@ public class PlanAssignmentActionRepository {
   }
 
   /**
+   * True when one of the organizations has a SELECTED assignment in the plan whose explicit action
+   * list contains the action and whose location is the given location or one of its ancestors in
+   * the plan's hierarchy. An assignment without an action list does not count.
+   */
+  public boolean isCoveredByExplicitAssignment(Collection<UUID> organizationIdentifiers,
+      UUID planIdentifier, UUID actionIdentifier, UUID locationIdentifier) {
+    if (organizationIdentifiers == null || organizationIdentifiers.isEmpty()) {
+      return false;
+    }
+    Number count = (Number) entityManager.createNativeQuery(
+            "SELECT count(*) FROM plan_assignment pa "
+                + "JOIN plan_locations pl ON pl.identifier = pa.plan_locations_identifier "
+                + "JOIN plan p ON p.identifier = pl.plan_identifier "
+                + "JOIN plan_assignment_action paa ON paa.plan_assignment_identifier = pa.identifier "
+                + "WHERE pa.organization_identifier IN (:orgs) "
+                + "AND pa.selected = true AND pa.entity_status = 'ACTIVE' "
+                + "AND pl.entity_status = 'ACTIVE' AND pl.plan_identifier = :plan "
+                + "AND cast(:action as uuid) = ANY(paa.action_identifiers) "
+                + "AND (pl.location_identifier = :location OR EXISTS ("
+                + "  SELECT 1 FROM location_relationship lr "
+                + "  WHERE lr.location_identifier = :location "
+                + "  AND lr.location_hierarchy_identifier = p.hierarchy_identifier "
+                + "  AND lr.entity_status = 'ACTIVE' "
+                + "  AND lr.ancestry @> ARRAY[pl.location_identifier]))")
+        .setParameter("orgs", organizationIdentifiers)
+        .setParameter("plan", planIdentifier)
+        .setParameter("action", actionIdentifier)
+        .setParameter("location", locationIdentifier)
+        .getSingleResult();
+    return count.longValue() > 0;
+  }
+
+  /**
    * Marks the organization's assignments on the given locations of the plan as selected and returns
    * their identifiers as pairs (assignment identifier, location identifier).
    */

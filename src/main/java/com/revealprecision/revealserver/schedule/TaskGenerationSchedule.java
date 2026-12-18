@@ -75,6 +75,15 @@ public class TaskGenerationSchedule {
           continue;
         }
 
+        // Actions whose template turns schedule generation off (S4) are created by the user on
+        // the device, never by the schedule.
+        if (isScheduleGenerationOff(action)) {
+          log.info(
+              "TASK_GENERATION skipping recapture limit {}: action {} is not generated on a schedule",
+              recaptureLimit.getIdentifier(), action.getIdentifier());
+          continue;
+        }
+
         // Task generation requires an action template with a config to know the recurrence - skip
         // entirely when either is missing rather than assuming a default cadence.
         TaskGenerationRecurrence recurrence = resolveRecurrence(action);
@@ -112,6 +121,14 @@ public class TaskGenerationSchedule {
     }
 
     log.info("TASK_GENERATION recapture-limit schedule end");
+  }
+
+  private boolean isScheduleGenerationOff(Action action) {
+    ActionTemplate template = action.getActionTemplate();
+    if (template == null || template.getActionTemplateConfig() == null) {
+      return false;
+    }
+    return !template.getActionTemplateConfig().generatesOnSchedule();
   }
 
   /**

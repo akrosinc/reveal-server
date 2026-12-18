@@ -25,4 +25,7 @@ public class GroupManagementRequest {
 
   @NotNull
   private List<UUID> membersIdentifiers;
+
+  /** Teams only. Null leaves the stored permissions unchanged; an empty list removes them. */
+  private List<DevicePermissionDto> devicePermissions;
 }

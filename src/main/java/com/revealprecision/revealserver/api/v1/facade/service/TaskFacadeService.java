@@ -15,6 +15,7 @@ import com.revealprecision.revealserver.exceptions.NotFoundException;
 import com.revealprecision.revealserver.messaging.TaskEventFactory;
 import com.revealprecision.revealserver.messaging.message.TaskEvent;
 import com.revealprecision.revealserver.persistence.domain.Action;
+import com.revealprecision.revealserver.persistence.domain.ActionLocationRecaptureLimit;
 import com.revealprecision.revealserver.persistence.domain.Location;
 import com.revealprecision.revealserver.persistence.domain.LookupTaskStatus;
 import com.revealprecision.revealserver.persistence.domain.LookupTaskStatus.Fields;
@@ -25,8 +26,10 @@ import com.revealprecision.revealserver.persistence.domain.Plan;
 import com.revealprecision.revealserver.persistence.domain.Task;
 import com.revealprecision.revealserver.persistence.domain.TaskDetails;
 import com.revealprecision.revealserver.persistence.domain.User;
+import com.revealprecision.revealserver.persistence.repository.ActionLocationRecaptureLimitRepository;
 import com.revealprecision.revealserver.props.KafkaProperties;
 import com.revealprecision.revealserver.service.ActionService;
+import com.revealprecision.revealserver.service.DevicePermissionService;
 import com.revealprecision.revealserver.service.BusinessStatusService;
 import com.revealprecision.revealserver.service.LocationService;
 import com.revealprecision.revealserver.service.MetadataEsService;
@@ -73,6 +76,8 @@ public class TaskFacadeService {
   private final UserService userService;
   private final MetadataEsService metadataEsService;
   private final ObjectMapper objectMapper;
+  private final DevicePermissionService devicePermissionService;
+  private final ActionLocationRecaptureLimitRepository recaptureLimitRepository;
 
 
   public List<TaskFacade> syncTasks(List<String> planIdentifiers,
@@ -316,11 +321,24 @@ public class TaskFacadeService {
   private Task saveTask(TaskDto taskDto, Plan plan, Action action,
       Optional<LookupTaskStatus> taskStatus, String owner, Map<UUID, Task> parentTaskMap) throws Exception {
     Task task;
+    boolean isNewTask = false;
     try {
       task = taskService.getTaskByIdentifier(UUID.fromString(taskDto.getIdentifier()));
     } catch (NotFoundException notFoundException) {
       task = new Task();
       task.setIdentifier(UUID.fromString(taskDto.getIdentifier()));
+      isNewTask = true;
+    }
+
+    // A new task of an action that has an action template, arriving from the device and not a
+    // child of another task, is a task the user created on the device: it needs the group's
+    // CREATE_TASK permission. Other new tasks (actions without a template, child tasks) and
+    // updates of existing tasks are not checked.
+    if (isNewTask && action.getActionTemplate() != null && taskDto.getParentTaskId() == null) {
+      devicePermissionService.assertMayCreateTask(action, plan.getIdentifier(),
+          UUID.fromString(taskDto.getStructureId() != null ? taskDto.getStructureId()
+              : taskDto.getForEntity()),
+          userService.getCurrentUser().getOrganizations());
     }
 
     if (taskStatus.isPresent()) {
@@ -345,6 +363,26 @@ public class TaskFacadeService {
             .limitCounter(taskDto.getDetails().getLimitCounter())
             .pass(taskDto.getDetails().getPass())
             .build());
+      }
+
+      // A task the device creates for an action the schedule also generates gets the number of
+      // passes from the action's recapture limit at the location, like a scheduled task. Without
+      // a limit the task has none and completes on the first capture.
+      if (isNewTask && action.getActionTemplate() != null && taskDto.getParentTaskId() == null
+          && action.getActionTemplate().getActionTemplateConfig() != null
+          && action.getActionTemplate().getActionTemplateConfig().generatesOnSchedule()
+          && (task.getDetails() == null || task.getDetails().getLimitCounter() == null)
+          && plan.getInstance() != null) {
+        UUID limitLocationId = UUID.fromString(
+            taskDto.getStructureId() != null ? taskDto.getStructureId() : taskDto.getForEntity());
+        Optional<ActionLocationRecaptureLimit> recaptureLimit = recaptureLimitRepository
+            .findByInstance_IdentifierAndLocation_IdentifierAndAction_Identifier(
+                plan.getInstance().getIdentifier(), limitLocationId, action.getIdentifier());
+        if (recaptureLimit.isPresent()) {
+          TaskDetails details = task.getDetails() != null ? task.getDetails() : new TaskDetails();
+          details.setLimitCounter(recaptureLimit.get().getCount());
+          task.setDetails(details);
+        }
       }
 
       task.setEntityStatus(EntityStatus.ACTIVE);

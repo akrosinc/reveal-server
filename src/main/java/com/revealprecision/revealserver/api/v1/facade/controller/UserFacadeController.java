@@ -10,6 +10,7 @@ import com.revealprecision.revealserver.persistence.domain.LocationRelationship;
 import com.revealprecision.revealserver.persistence.domain.Organization;
 import com.revealprecision.revealserver.persistence.domain.Plan;
 import com.revealprecision.revealserver.persistence.domain.User;
+import com.revealprecision.revealserver.service.DevicePermissionService;
 import com.revealprecision.revealserver.service.LocationRelationshipService;
 import com.revealprecision.revealserver.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -36,6 +37,7 @@ public class UserFacadeController {
   private final UserService userService;
   private final UserFacadeService userFacadeService;
   private final LocationRelationshipService locationRelationshipService;
+  private final DevicePermissionService devicePermissionService;
 
   @Operation(summary = "Used by reveal-client to get UserContext", description = "Returns LoginResponse which contains user details, LocationTree, Team details,assigned jurisdictions", tags = {
       "UserContext"})
@@ -99,6 +101,14 @@ public class UserFacadeController {
     LoginResponse loginResponse = LoginResponseFactory
         .fromEntities2(user, organization, assignedLocationsPerPlan, assignedLocations,
             locationRelationshipMap, ancestorRelationshipMap);
+
+    // What the device of this user may do (device permissions of the user's groups).
+    if (loginResponse.getTeam() != null && loginResponse.getTeam().getTeam() != null) {
+      loginResponse.getTeam().getTeam().setDevicePermissions(
+          devicePermissionService.forDevice(
+              userFacadeService.getOrganizationsAssignedToCurrentUser().stream()
+                  .map(Organization::getIdentifier).collect(Collectors.toList())));
+    }
     return ResponseEntity.status(HttpStatus.OK).body(loginResponse);
   }
 

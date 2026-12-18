@@ -83,6 +83,7 @@ public class GroupManagementService {
   private final InstanceUserRepository instanceUserRepository;
   private final TaskRepository taskRepository;
   private final ComplexTagAccGrantsOrganizationRepository complexTagAccGrantsOrganizationRepository;
+  private final DevicePermissionService devicePermissionService;
 
   public List<IdentifierNameResponse> getGroupRoles() {
     return keycloakRoleCatalog.listOrganizationRoles().stream()
@@ -134,6 +135,10 @@ public class GroupManagementService {
         .collect(Collectors.toList());
 
     instanceUserRepository.saveAll(instanceUsers);
+
+    if (request.getIsTeam()) {
+      devicePermissionService.save(savedOrg.getIdentifier(), request.getDevicePermissions());
+    }
 
     if(!request.getIsTeam()){
       List<EntityTag> tags = entityTagService.findEntityTagsByIdentifierIn(
@@ -305,6 +310,7 @@ public class GroupManagementService {
           .type(org.getType().name())
           .active(org.isActive())
           .members(members)
+          .devicePermissions(devicePermissionService.get(identifier))
           .build();
     }
 
@@ -391,6 +397,11 @@ public class GroupManagementService {
       throw new IllegalArgumentException("At least one member is required");
     }
 
+    if (BooleanUtils.isTrue(request.getIsTeam())) {
+      // fails before anything is written when a permission name or action title is unknown
+      devicePermissionService.validate(request.getDevicePermissions());
+    }
+
     if (!BooleanUtils.isTrue(request.getIsTeam())) {
       if (request.getAreasIdentifiers() == null || request.getAreasIdentifiers().isEmpty()) {
         throw new IllegalArgumentException("At least one area is required");
@@ -463,6 +474,10 @@ public class GroupManagementService {
             return instanceUser;
           }).collect(Collectors.toList());
       instanceUserRepository.saveAll(instanceUsersToAdd);
+    }
+
+    if (BooleanUtils.isTrue(request.getIsTeam())) {
+      devicePermissionService.save(identifier, request.getDevicePermissions());
     }
 
     if (!BooleanUtils.isTrue(request.getIsTeam())) {

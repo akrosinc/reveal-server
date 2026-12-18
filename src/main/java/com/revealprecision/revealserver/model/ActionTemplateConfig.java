@@ -48,7 +48,33 @@ public class ActionTemplateConfig implements Serializable {
    */
   private String recurrenceCountTag;
 
+  /**
+   * Period of the action: how often the schedule generates a task, or (when the schedule does not
+   * generate, see {@link #scheduleGeneration}) the period a quota would count in, e.g. MONTHLY.
+   */
   private TaskGenerationRecurrence recurrence;
+
+  /**
+   * Whether the server schedule generates tasks for this action. Null or true: it does (the
+   * behaviour before this field existed). False: the schedule skips the action, tasks are created
+   * by users on the device (S4).
+   */
+  private Boolean scheduleGeneration;
+
+  /**
+   * True forbids creating tasks of this action on the device, whatever the group's device
+   * permissions say. Null or false: allowed when the group has the CREATE_TASK permission for the
+   * action.
+   */
+  private Boolean blockDeviceCreation;
+
+  public boolean generatesOnSchedule() {
+    return scheduleGeneration == null || scheduleGeneration;
+  }
+
+  public boolean blocksDeviceCreation() {
+    return blockDeviceCreation != null && blockDeviceCreation;
+  }
 
   public enum TaskGenerationRecurrence {
     MINUTELY, HOURLY, DAILY, WEEKLY, MONTHLY

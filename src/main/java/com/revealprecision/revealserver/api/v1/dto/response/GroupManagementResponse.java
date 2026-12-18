@@ -1,6 +1,7 @@
 package com.revealprecision.revealserver.api.v1.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.revealprecision.revealserver.api.v1.dto.request.DevicePermissionDto;
 import java.util.List;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
@@ -23,4 +24,6 @@ public class GroupManagementResponse {
   private List<RoleWithPermissionsResponse> roles;
   private List<GeoTreeResponse> areas;
   private List<IdNameResponse> complexTags;
+  /** Teams only: what the device of a team member may do (e.g. CREATE_TASK and its actions). */
+  private List<DevicePermissionDto> devicePermissions;
 }
