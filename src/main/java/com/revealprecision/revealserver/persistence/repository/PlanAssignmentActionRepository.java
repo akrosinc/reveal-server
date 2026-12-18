@@ -55,7 +55,7 @@ public class PlanAssignmentActionRepository {
         .setParameter("locations", locationIdentifiers)
         .executeUpdate();
     return entityManager.createNativeQuery(
-            "SELECT pa.identifier, pl.location_identifier "
+            "SELECT cast(pa.identifier as varchar), cast(pl.location_identifier as varchar) "
                 + "FROM plan_assignment pa "
                 + "JOIN plan_locations pl ON pl.identifier = pa.plan_locations_identifier "
                 + "WHERE pl.plan_identifier = :plan AND pa.organization_identifier = :org "
