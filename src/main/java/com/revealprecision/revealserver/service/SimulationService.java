@@ -22,6 +22,7 @@ import com.revealprecision.revealserver.persistence.projection.LocationWithMetad
 import com.revealprecision.revealserver.persistence.projection.TagYearAggregateDateProjection;
 import com.revealprecision.revealserver.persistence.projection.TagYearRangeAggregateDateProjection;
 import com.revealprecision.revealserver.persistence.repository.ImportAggregateByDateRepository;
+import com.revealprecision.revealserver.persistence.repository.LocationRelationshipRepository;
 import com.revealprecision.revealserver.persistence.repository.MapLayerRepository;
 import com.revealprecision.revealserver.persistence.repository.PlanRepository;
 import com.revealprecision.revealserver.persistence.repository.SimulationRepository;
@@ -69,6 +70,7 @@ public class SimulationService {
     private final EntityFilterEsService filterEsService;
     private final ObjectMapper objectMapper;
     private final PlanAssignmentService planAssignmentService;
+    private final LocationRelationshipRepository locationRelationshipRepository;
     private final LocationBusinessStatusService locationBusinessStatusService;
     private final ImportAggregateByDateRepository importAggregateByDateRepository;
     private final MapLayerRepository mapLayerRepository;
@@ -1109,15 +1111,59 @@ public class SimulationService {
                 .collect(Collectors.groupingBy(
                         planAssignment -> planAssignment.getPlanLocations().getLocation().getIdentifier()));
 
+        // Selected assignments by their location: a team selected on an ancestor covers the location
+        Map<UUID, List<PlanAssignment>> selectedByLocation = planAssignments.stream()
+                .filter(PlanAssignment::isSelected)
+                .collect(Collectors.groupingBy(
+                        planAssignment -> planAssignment.getPlanLocations().getLocation().getIdentifier()));
+        Map<UUID, List<UUID>> ancestryByLocation = selectedByLocation.isEmpty() || locations.isEmpty()
+                ? Collections.emptyMap()
+                : locationRelationshipRepository.findAllByLocationIds(
+                        locations.stream().map(LocationResponse::getIdentifier).collect(Collectors.toList()),
+                        simulation.getPlan().getLocationHierarchy().getIdentifier()).stream()
+                .filter(relationship -> relationship.getAncestry() != null)
+                .collect(Collectors.toMap(relationship -> relationship.getLocation().getIdentifier(),
+                        LocationRelationship::getAncestry, (first, second) -> first));
+
         locations.forEach(loc -> {
             List<PlanAssignment> assignments = planAssignmentMap.get(loc.getIdentifier());
             List<OrganizationResponse> teams = (assignments != null)
                     ? assignments.stream()
-                    .map(el -> OrganizationResponseFactory.fromEntityIdAndName(el.getOrganization()))
+                    .map(el -> {
+                        OrganizationResponse team = OrganizationResponseFactory.fromEntityIdAndName(el.getOrganization());
+                        team.setSelected(el.isSelected());
+                        return team;
+                    })
                     .collect(Collectors.toList())
                     : Collections.emptyList();
             loc.setTeams(teams);
+            loc.setInheritedTeams(inheritedTeams(loc.getIdentifier(),
+                    ancestryByLocation.getOrDefault(loc.getIdentifier(), Collections.emptyList()), selectedByLocation));
         });
+    }
+
+    // Teams selected on an ancestor, one entry per team; a team also selected on the location itself is not repeated
+    private List<InheritedTeamResponse> inheritedTeams(UUID locationIdentifier, List<UUID> ancestry,
+            Map<UUID, List<PlanAssignment>> selectedByLocation) {
+        Set<UUID> selectedHere = selectedByLocation.getOrDefault(locationIdentifier, Collections.emptyList()).stream()
+                .map(planAssignment -> planAssignment.getOrganization().getIdentifier())
+                .collect(Collectors.toSet());
+        Map<UUID, InheritedTeamResponse> inherited = new LinkedHashMap<>();
+        for (UUID ancestorIdentifier : ancestry) {
+            for (PlanAssignment planAssignment : selectedByLocation.getOrDefault(ancestorIdentifier, Collections.emptyList())) {
+                UUID teamIdentifier = planAssignment.getOrganization().getIdentifier();
+                if (selectedHere.contains(teamIdentifier)) {
+                    continue;
+                }
+                inherited.putIfAbsent(teamIdentifier, InheritedTeamResponse.builder()
+                        .identifier(teamIdentifier)
+                        .name(planAssignment.getOrganization().getName())
+                        .viaLocationIdentifier(ancestorIdentifier)
+                        .viaLocationName(planAssignment.getPlanLocations().getLocation().getName())
+                        .build());
+            }
+        }
+        return new ArrayList<>(inherited.values());
     }
 
     private void applyBusinessStatus(List<LocationResponse> locations, UUID defaultHierarchyId, Simulation simulation) {

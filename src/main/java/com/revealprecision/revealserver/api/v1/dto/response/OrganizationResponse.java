@@ -28,4 +28,7 @@ public class OrganizationResponse {
   private UUID partOf;
   private Set<OrganizationResponse> headOf;
   private List<UserResponse> members;
+  // Only on the teams of a location in campaign planning: true = assigned on this location,
+  // false = the row exists because the team is assigned on an ancestor or a descendant
+  private Boolean selected;
 }

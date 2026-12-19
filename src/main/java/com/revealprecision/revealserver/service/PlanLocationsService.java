@@ -401,8 +401,9 @@ public class PlanLocationsService {
     }
 
     if (!toBeRemoved.isEmpty()) {
-      planAssignmentRepository.deleteAllByPlanIdentifierAndLocationIdentifiers(toBeRemoved,
-          planIdentifier);
+      // Only this team's rows; deleting every team's rows here removed other teams' assignments (2026-12-19)
+      planAssignmentRepository.deleteAllByPlanIdentifierAndLocationIdentifiersAndOrganization(toBeRemoved,
+          planIdentifier, organization.getIdentifier());
     }
 
     saveLocationActions(planIdentifier, organization, request);

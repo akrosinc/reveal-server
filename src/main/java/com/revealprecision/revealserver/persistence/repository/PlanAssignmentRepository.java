@@ -96,6 +96,7 @@ public interface PlanAssignmentRepository extends EntityGraphJpaRepository<PlanA
   @Query(value = "select pl.identifier as identifier,pl.location.identifier as locationIdentifier from PlanLocations pl where pl.plan.identifier = :planIdentifier")
   List<PlanLocationProjection> getPlanLocationsIdentifiers(UUID planIdentifier);
 
+  // Every team's rows at the locations: used where the full team list of the locations is replaced
   @Modifying
   @Query(value = "delete from plan_assignment pa "
       + "using plan_locations pl "
@@ -104,6 +105,17 @@ public interface PlanAssignmentRepository extends EntityGraphJpaRepository<PlanA
       + "and pl.plan_identifier = :planIdentifier", nativeQuery = true)
   void deleteAllByPlanIdentifierAndLocationIdentifiers(List<UUID> locationIdentifier,
       UUID planIdentifier);
+
+  // Only the given team's rows: other teams assigned at the same locations keep their assignments
+  @Modifying
+  @Query(value = "delete from plan_assignment pa "
+      + "using plan_locations pl "
+      + "where pa.plan_locations_identifier = pl.identifier "
+      + "and pl.location_identifier in :locationIdentifier "
+      + "and pl.plan_identifier = :planIdentifier "
+      + "and pa.organization_identifier = :organizationIdentifier", nativeQuery = true)
+  void deleteAllByPlanIdentifierAndLocationIdentifiersAndOrganization(List<UUID> locationIdentifier,
+      UUID planIdentifier, UUID organizationIdentifier);
 
   @Query("SELECT COUNT(pa) > 0 FROM PlanAssignment pa WHERE pa.planLocations.plan.identifier = :planIdentifier")
   boolean existsByPlanIdentifier(UUID planIdentifier);

@@ -30,4 +30,6 @@ public class LocationResponse {
   List<String> ancestry;
   Map<String,Object> aggregates;
   private List<OrganizationResponse> teams;
+  // Teams assigned (selected) on an ancestor of this location; set with teams in campaign planning
+  private List<InheritedTeamResponse> inheritedTeams;
 }
