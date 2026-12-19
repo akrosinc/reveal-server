@@ -79,4 +79,12 @@ public class PlanAssignment extends AbstractAuditableEntity {
     this.identifier = identifier;
   }
 
+  // Projection with the location name and the selected flag (PlanAssignmentRepository.findPlanAssignmentsByPlanLocations_Plan_Identifier)
+  public PlanAssignment(UUID identifier, UUID orgIdentifier, String orgName, UUID planLocationIdentifier,
+      UUID locationIdentifier, String locationName, boolean selected) {
+    this(identifier, orgIdentifier, orgName, planLocationIdentifier, locationIdentifier);
+    this.planLocations.getLocation().setName(locationName);
+    this.selected = selected;
+  }
+
 }

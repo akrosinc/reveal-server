@@ -22,7 +22,8 @@ public interface PlanAssignmentRepository extends EntityGraphJpaRepository<PlanA
   List<UUID> findSelectedLocationsAssignedForOrganization(UUID planIdentifier, UUID organizationIdentifier);
 
 
-  @Query(value = "select new com.revealprecision.revealserver.persistence.domain.PlanAssignment(pl.identifier, pl.organization.identifier, pl.organization.name, pl.planLocations.identifier, pl.planLocations.location.identifier) from PlanAssignment pl where pl.planLocations.plan.identifier = :planIdentifier")
+  // Carries selected and the location name too (campaign planning: assigned here, inherited "via" an ancestor)
+  @Query(value = "select new com.revealprecision.revealserver.persistence.domain.PlanAssignment(pl.identifier, pl.organization.identifier, pl.organization.name, pl.planLocations.identifier, pl.planLocations.location.identifier, pl.planLocations.location.name, pl.selected) from PlanAssignment pl where pl.planLocations.plan.identifier = :planIdentifier")
   List<PlanAssignment> findPlanAssignmentsByPlanLocations_Plan_Identifier(UUID planIdentifier);
 
   Integer deletePlanAssignmentsByPlanLocations_Plan_IdentifierAndPlanLocations_Location_Identifier(
