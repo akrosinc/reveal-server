@@ -93,8 +93,39 @@ public class ActionTemplateConfig implements Serializable {
     return allowDeviceCreation != null && allowDeviceCreation;
   }
 
+  /**
+   * Whether campaign planning asks for the recapture limit (captures per task). Null or true: yes.
+   * False: the field is greyed out and saved as 1, so each task closes after one capture (S4).
+   */
+  private Boolean recaptureLimitEnabled;
+
+  /**
+   * True: campaign planning asks for a task target (tasks per period), saved in
+   * {@code action_location_task_count_target}. Null or false: no task target. Independent of
+   * {@link #recaptureLimitEnabled}; an activity can use both.
+   */
+  private Boolean taskTargetEnabled;
+
+  /** Entity tag (e.g. {@code s4_activity_task_target}, seeded by V0_2_28) that receives the task target. */
+  private String taskTargetTag;
+
+  /**
+   * Optional labels of the two counts per locale, e.g.
+   * {@code {"en": {"recaptureLimit": "Visits per task", "taskTarget": "Supervisions per month"}}}.
+   * The web falls back to en, then to its own labels.
+   */
+  private Map<String, Map<String, String>> countLabels;
+
   public boolean createsUponSubmission() {
     return createUponSubmission != null && createUponSubmission;
+  }
+
+  public boolean hasRecaptureLimit() {
+    return recaptureLimitEnabled == null || recaptureLimitEnabled;
+  }
+
+  public boolean hasTaskTarget() {
+    return taskTargetEnabled != null && taskTargetEnabled;
   }
 
   /**
