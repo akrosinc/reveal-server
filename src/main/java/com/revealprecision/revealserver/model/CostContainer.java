@@ -14,9 +14,9 @@ import lombok.ToString;
  * A fully dynamic description of a cost calculation.
  *
  * <p>The {@link #formula} is an arbitrary expression using single tokens as variables, for example
- * {@code "a * b * c"}. Each token referenced in the formula is described by a {@link CostVariable}
- * held in {@link #variables}, e.g. {@code a = distance}, {@code b = cost_per_km},
- * {@code c = action_count}.</p>
+ * {@code "a * b"}. Each token referenced in the formula is described by a {@link CostVariable}
+ * held in {@link #variables}, e.g. {@code a = distance}, {@code b = cost_per_km}. The formula gives
+ * the unit cost of one occurrence; the number of occurrences is the recapture limit.</p>
  *
  * <p>This structure is persisted inside the {@code ActionTemplateConfig} JSONB column and carries no
  * captured runtime values. Captured values live in a {@code CapturedCostContainer} (see capture
@@ -32,7 +32,7 @@ public class CostContainer implements Serializable {
 
   private static final long serialVersionUID = 1L;
 
-  /** The raw expression, e.g. {@code "a * b * c"}. Tokens map to keys in {@link #variables}. */
+  /** The raw expression, e.g. {@code "a * b"}. Tokens map to keys in {@link #variables}. */
   private String formula;
 
   /**
@@ -43,6 +43,18 @@ public class CostContainer implements Serializable {
    */
   @Builder.Default
   private Map<String, CostVariable> variables = new LinkedHashMap<>();
+
+  /**
+   * Captured records only (null on the template): the unit cost (formula result, or the user's
+   * override), the calculated cost (unit cost x recapture limit, cost per recurrence window) and the
+   * monthly factor used for the estimated monthly cost (calculated cost x factor; stored as the
+   * record's calculated value). Saved so the panel shows the same numbers on reload.
+   */
+  private Double unitCost;
+
+  private Double calculatedCost;
+
+  private Integer monthlyFactor;
 
   /**
    * A single variable in the formula. On the template side only the definition fields are set and

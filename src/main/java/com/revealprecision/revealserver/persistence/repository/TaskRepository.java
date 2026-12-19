@@ -36,6 +36,10 @@ public interface TaskRepository extends JpaRepository<Task, UUID>,
       @Param("windowStart") java.time.LocalDateTime windowStart,
       @Param("windowEnd") java.time.LocalDateTime windowEnd);
 
+  // Activities without a recurrence get one task in total: any task for the action and location blocks a new one
+  boolean existsByAction_IdentifierAndLocation_Identifier(UUID actionIdentifier,
+      UUID locationIdentifier);
+
   List<Task> findTasksByPlan_Identifier(UUID planIdentifier);
   Page<Task> findTasksByPlan_Identifier(UUID planIdentifier, Pageable pageable);
 

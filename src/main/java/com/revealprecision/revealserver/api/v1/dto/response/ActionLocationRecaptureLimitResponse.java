@@ -22,6 +22,8 @@ public class ActionLocationRecaptureLimitResponse {
   private UUID locationIdentifier;
   private UUID actionIdentifier;
   private Integer count;
+  /** Set on POST only: the task created (or not) on submission. */
+  private ActivityTaskCreationResponse taskCreation;
 
   public static ActionLocationRecaptureLimitResponse fromEntity(ActionLocationRecaptureLimit entity) {
     return ActionLocationRecaptureLimitResponse.builder()

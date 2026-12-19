@@ -38,11 +38,12 @@ public enum ActionTitleEnum {
   FOLLOWUP_STRUCTURE("Followup Structure",LookupEntityTypeCodeEnum.LOCATION_CODE),
   DESTRUCTION("Destruction",LookupEntityTypeCodeEnum.LOCATION_CODE),
 
-  S1_PLANNING_AND_MANAGEMENT("S1 — Planning and management",LookupEntityTypeCodeEnum.LOCATION_CODE),
-  S3_LINKING_IMMUNISATION_SERVICES("S3 — Linking immunisation services",LookupEntityTypeCodeEnum.LOCATION_CODE),
-  S4_SUPPORTIVE_SUPERVISION("S4 — Supportive supervision",LookupEntityTypeCodeEnum.LOCATION_CODE),
-  S5_DATA_MONITORING("S5 — Data monitoring",LookupEntityTypeCodeEnum.LOCATION_CODE),
-  S6_SUPPLEMENTARY_OUTREACH("S6 — Supplementary outreach",LookupEntityTypeCodeEnum.LOCATION_CODE);
+  // Titles use a plain ASCII hyphen: they are also keys (activity_level_config, device permissions, task code)
+  S1_PLANNING_AND_MANAGEMENT("S1 - Planning and management",LookupEntityTypeCodeEnum.LOCATION_CODE),
+  S2_LINKING_IMMUNISATION_SERVICES("S2 - Linking immunisation services",LookupEntityTypeCodeEnum.LOCATION_CODE),
+  S4_SUPPORTIVE_SUPERVISION("S4 - Supportive supervision",LookupEntityTypeCodeEnum.LOCATION_CODE),
+  S5_DATA_MONITORING("S5 - Data monitoring",LookupEntityTypeCodeEnum.LOCATION_CODE),
+  S6_SUPPLEMENTARY_OUTREACH("S6 - Supplementary outreach",LookupEntityTypeCodeEnum.LOCATION_CODE);
 
 
 

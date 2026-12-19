@@ -1,6 +1,7 @@
 package com.revealprecision.revealserver.model;
 
 import java.io.Serializable;
+import java.util.Map;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -25,24 +26,24 @@ public class ActionTemplateConfig implements Serializable {
 
   private static final long serialVersionUID = 1L;
 
-  /** Dynamic formula and variable definitions, e.g. {@code a * b * c}. */
+  /** Unit cost of one occurrence of the activity: formula and variables, e.g. {@code a * b}. */
   private CostContainer costContainer;
 
   /**
-   * Name of the entity tag (e.g. {@code s3_activity_cost}) that receives the calculated cost of
-   * an action using this template, through the instance custom location entity-tag-counts endpoint.
-   * The tag itself is seeded by a Flyway migration; the template only links it to the activity.
+   * Name of the entity tag (e.g. {@code s2_activity_cost}) that receives the estimated monthly cost
+   * of an action using this template, through the instance custom location entity-tag-counts
+   * endpoint. The tag itself is seeded by a Flyway migration; the template only links it.
    */
   private String costTag;
 
   /**
-   * Name of the entity tag (e.g. {@code s3_activity_count}) that receives the number of activities
+   * Name of the entity tag (e.g. {@code s2_activity_count}) that receives the number of activities
    * captured for an action using this template. Seeded by a Flyway migration like {@link #costTag}.
    */
   private String countTag;
 
   /**
-   * Name of the entity tag (e.g. {@code s3_activity_recurrence_count}) that receives the number
+   * Name of the entity tag (e.g. {@code s2_activity_recurrence_count}) that receives the number
    * captured for a recurring action using this template (one with a {@link #recurrence}). Seeded by
    * a Flyway migration like {@link #costTag}.
    */
@@ -67,6 +68,23 @@ public class ActionTemplateConfig implements Serializable {
    */
   private Boolean allowDeviceCreation;
 
+  /**
+   * True: when the activity is submitted in campaign planning (recapture limit saved), the task for
+   * the current recurrence window is created at once; later windows come from the schedule. No task
+   * is created when one already exists in the window (without a recurrence: when any task exists).
+   * Null or false: only the schedule creates tasks.
+   */
+  private Boolean createUponSubmission;
+
+  /**
+   * Text of the confirmation shown before Submit in campaign planning, per locale (e.g. {@code en},
+   * {@code fr}); the web falls back to {@code en}, then to its own default. Placeholders:
+   * {@code {activity}}, {@code {recurrence}}, {@code {windowStart}}, {@code {windowEnd}},
+   * {@code {recaptureLimit}}, {@code {unitCost}}, {@code {calculatedCost}}, {@code {monthlyCost}},
+   * {@code {creation}}.
+   */
+  private Map<String, String> confirmationTemplate;
+
   public boolean generatesOnSchedule() {
     return scheduleGeneration == null || scheduleGeneration;
   }
@@ -75,7 +93,25 @@ public class ActionTemplateConfig implements Serializable {
     return allowDeviceCreation != null && allowDeviceCreation;
   }
 
+  public boolean createsUponSubmission() {
+    return createUponSubmission != null && createUponSubmission;
+  }
+
+  /**
+   * Recurrence of an activity. The monthly factor turns a cost per window into an estimated monthly
+   * cost (estimation constants: 30 days and 4 weeks per month). No recurrence uses factor 1.
+   */
   public enum TaskGenerationRecurrence {
-    MINUTELY, HOURLY, DAILY, WEEKLY, MONTHLY
+    DAILY(30), WEEKLY(4), MONTHLY(1);
+
+    private final int windowsPerMonth;
+
+    TaskGenerationRecurrence(int windowsPerMonth) {
+      this.windowsPerMonth = windowsPerMonth;
+    }
+
+    public int getWindowsPerMonth() {
+      return windowsPerMonth;
+    }
   }
 }
