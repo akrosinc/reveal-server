@@ -273,7 +273,10 @@ public class TaskFacadeService {
 
   public List<TaskDto> addTaskDtos(List<TaskDto> taskDtos) {
 
+    // Most tasks have no parent: parentTaskId is null, and UUID.fromString(null) throws a
+    // NullPointerException (not an IllegalArgumentException), which failed the whole request with 500.
     List<UUID> parentTaskIds = taskDtos.stream().map(TaskFacade::getParentTaskId)
+        .filter(Objects::nonNull)
         .map(str->{
           try {
             return UUID.fromString(str);
