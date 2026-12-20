@@ -31,8 +31,11 @@ public class PlanResponse {
   private LookupInterventionTypeResponse interventionType;
   private Set<GoalResponse> goals;
   private String planTargetType;
-  /** From the linked plan config template; omitted when the plan has no template or section. */
-  private JsonNode activityLevelConfig;
+  /**
+   * The whole config of the linked plan config template, keyed by section (e.g. activity_level_config);
+   * omitted when the plan has no template.
+   */
+  private JsonNode planConfig;
 
 
 }

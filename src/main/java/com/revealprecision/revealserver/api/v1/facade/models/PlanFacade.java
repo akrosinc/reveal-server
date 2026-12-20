@@ -39,6 +39,9 @@ public class PlanFacade {
   private List<String> hierarchyGeographicLevels;
   private UUID instanceIdentifier;
   private String instanceName;
-  /** From the linked plan config template; omitted when the plan has no template or section. */
-  private JsonNode activityProgressConfig;
+  /**
+   * The whole config of the linked plan config template, keyed by section (e.g. activity_progress_config,
+   * activity_level_config, drawer_menu_config); omitted when the plan has no template.
+   */
+  private JsonNode planConfig;
 }

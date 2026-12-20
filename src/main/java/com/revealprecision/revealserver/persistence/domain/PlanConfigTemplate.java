@@ -59,6 +59,18 @@ public class PlanConfigTemplate {
 
   private LocalDateTime modifiedDatetime;
 
+  /**
+   * The whole config of the plan's template, sent as {@code planConfig} to the web and the device so new
+   * sections need no API change; null when the plan has no template or the template has no config.
+   */
+  public static JsonNode configOf(Plan plan) {
+    PlanConfigTemplate template = plan == null ? null : plan.getPlanConfigTemplate();
+    if (template == null || template.getConfig() == null || template.getConfig().isNull()) {
+      return null;
+    }
+    return template.getConfig();
+  }
+
   @PrePersist
   public void prePersist() {
     LocalDateTime now = LocalDateTime.now();
