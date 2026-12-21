@@ -36,7 +36,9 @@ public enum ActionTitleEnum {
   ENROLMENT_STRUCTURE("Enrolment Structure",LookupEntityTypeCodeEnum.LOCATION_CODE),
   FOLLOWUP("Followup",LookupEntityTypeCodeEnum.LOCATION_CODE),
   FOLLOWUP_STRUCTURE("Followup Structure",LookupEntityTypeCodeEnum.LOCATION_CODE),
-  DESTRUCTION("Destruction",LookupEntityTypeCodeEnum.LOCATION_CODE);
+  DESTRUCTION("Destruction",LookupEntityTypeCodeEnum.LOCATION_CODE),
+  S2_ACTIVITY("S2 Activity",LookupEntityTypeCodeEnum.LOCATION_CODE),
+  S5_ACTIVITY("S5 Activity",LookupEntityTypeCodeEnum.LOCATION_CODE);
 
 
   private final String actionTitle;
