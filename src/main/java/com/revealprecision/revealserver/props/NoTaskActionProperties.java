@@ -27,7 +27,9 @@ public class NoTaskActionProperties {
       ActionTitleEnum.FOLLOWUP,
       ActionTitleEnum.DESTRUCTION,
       ActionTitleEnum.RAPID_COVERAGE_STRUCTURE,
-      ActionTitleEnum.RAPID_COVERAGE
+      ActionTitleEnum.RAPID_COVERAGE,
+      ActionTitleEnum.S2_ACTIVITY,
+      ActionTitleEnum.S5_ACTIVITY
   );
 
 }
