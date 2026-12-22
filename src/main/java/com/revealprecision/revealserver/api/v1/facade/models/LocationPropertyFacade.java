@@ -44,6 +44,16 @@ public class LocationPropertyFacade implements Serializable {
 
   private String structureNumber;
 
+  // S2 header values (jan-release), copied from location.location_property in PhysicalLocationResponseFactory.
+  @JsonInclude(Include.NON_NULL)
+  private String siteName;
+
+  @JsonInclude(Include.NON_NULL)
+  private String strategy;
+
+  @JsonInclude(Include.NON_NULL)
+  private String plannedFor;
+
   private transient Map<String, String> customProperties;
 
 }

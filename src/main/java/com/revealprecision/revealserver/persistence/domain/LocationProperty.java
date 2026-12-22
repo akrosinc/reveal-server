@@ -40,4 +40,11 @@ public class LocationProperty {
   private String surveyLocationType;
 
   private String structureNumber;
+
+  // S2 header values (jan-release), loaded into location.location_property and sent to the device.
+  private String siteName;
+
+  private String strategy;
+
+  private String plannedFor;
 }
